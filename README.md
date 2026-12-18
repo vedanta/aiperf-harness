@@ -1,518 +1,267 @@
-# AIPerf harness
+<h1 align="center">aiperf-harness</h1>
 
-Benchmark LLM endpoints by asking Claude. This harness puts [NVIDIA AIPerf](https://github.com/ai-dynamo/aiperf) behind a small, locked-down MCP server, so Claude Code can run load tests, read the results and write a report. You can talk to it, or leave it running a sweep unattended.
+<p align="center">
+  <em>Ask Claude to benchmark your LLM endpoints. Get a report you can check.</em>
+</p>
 
-```text
-You: "Benchmark every model at concurrency 1, 2, 4 and 8 and tell me which one to use."
-Claude → list_models → run_benchmark × N → get_summary × N → Markdown report with a recommendation
-```
+<p align="center">
+  <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
+  <a href="https://github.com/ai-dynamo/aiperf"><img src="https://img.shields.io/badge/AIPerf-0.15.0-76b900" alt="AIPerf 0.15.0"></a>
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude_Code-skill_%2B_%2Fsweep-d97757" alt="Claude Code"></a>
+  <img src="https://img.shields.io/badge/platform-macOS_%7C_Linux-lightgrey" alt="macOS | Linux">
+</p>
 
-- **Simple to start:** one wizard installs everything and writes the config.
-- **Safe to automate:** Claude can call only four tools. Every input is checked against your config before anything runs.
-- **Evidence you can check:** every run keeps AIPerf's raw output next to a `run.json` record. Report numbers trace back to those files.
-
----
-
-## Contents
-
-1. [Quickstart](#quickstart)
-2. [Typical workflow](#typical-workflow)
-3. [How to use it](#how-to-use-it)
-4. [How it works](#how-it-works)
-5. [Configuration](#configuration)
-6. [Results and evidence](#results-and-evidence)
-7. [Detailed setup (without the wizard)](#detailed-setup-without-the-wizard)
-8. [Considerations](#considerations)
-9. [Limitations](#limitations)
-10. [Troubleshooting](#troubleshooting)
-11. [Reference](#reference)
-12. [License](#license)
-
----
-
-## Quickstart
-
-### Prerequisites
-
-| You need | Why | The wizard installs it? |
-|---|---|---|
-| macOS or Linux | the scripts are bash (they work with macOS's bash 3.2) | — |
-| [Homebrew](https://brew.sh) on macOS; apt or dnf on Linux | to install the tools below | no, install it first |
-| [Claude Code](https://claude.com/claude-code) | drives the benchmarks | no, install it first |
-| curl, openssl, jq | downloads, run IDs, reading results | yes |
-| [uv](https://docs.astral.sh/uv/) | installs AIPerf; also provides Python 3.12 | yes |
-| Go | builds MCPShell, the MCP server | yes |
-| A model server | something to benchmark | yes, Ollama if you want a local one |
-| ~2 GB disk; internet access | Python packages, tokenizers, a model | — |
-
-Node.js is needed only for the optional results file browser.
-
-### Run the wizard
+**aiperf-harness** lets Claude Code run real load tests on any OpenAI-compatible model server, such as Ollama, vLLM, NIM, SGLang or a hosted API. It puts [NVIDIA AIPerf](https://github.com/ai-dynamo/aiperf) behind a small, locked-down MCP server. Claude picks *what* to run from a list you define; the harness runs it, keeps the raw evidence and hands back the numbers. You get a recommendation in plain English, and every figure traces back to a file on disk.
 
 ```bash
-cd aiperf-harness
-./quickstart.sh
+./quickstart.sh      # install, configure and test (about 5 minutes; asks before installing anything)
+claude               # then type:
+/sweep               # every model × every concurrency level → reports/<time>-report.md
 ```
 
-It takes about five minutes and asks before installing anything. Press Enter to accept each default.
+You ask the question. The harness measures. The evidence stays on disk.
 
-1. **Checks tools** and offers to install any that are missing.
-2. **Installs AIPerf and MCPShell**, at pinned versions, inside this folder (`.venv/`, `bin/`).
-3. **Sets up a model server.** If Ollama isn't installed, it offers to install it, start it, and download a starter model.
-4. **Asks where results go.** The default is `./benchmarks` and `./reports`.
-5. **Asks which endpoint and models to benchmark.** It suggests a tokenizer for each model and checks that it loads.
-6. **Asks for the pass rule**: the concurrency levels and the latency limit. It then shows a review screen and saves `harness.yaml`.
-7. **Connects Claude Code** by writing `.mcp.json`, then runs one test benchmark.
+### What you get
 
-Options:
+A real sweep of two local models, written by Claude from the measured runs:
 
-| Flag | Effect |
-|---|---|
-| `--yes` | accept every default, including installs (for CI or quick setups) |
-| `--no-install` | only check and configure; never install |
-| `--config PATH` | write the config somewhere other than `./harness.yaml` |
+> **qwen2.5:0.5b**: the best qualifying point is **concurrency 1 at 121.6 output tok/s** (TTFT p95 127.6 ms). Throughput peaked at concurrency 4, so it saturates there.
+> **llama3:latest**: **no run qualified**. TTFT p95 was over 500 ms at every concurrency level; the sweep stopped early at concurrency 4 (7,921 ms).
+>
+> | Model | Concurrency | Errors | TTFT p95 (ms) | Output tok/s | Decision |
+> |---|---|---|---|---|---|
+> | qwen2.5:0.5b | 1 | 0% | 127.6 | 121.6 | **Best qualifying** |
+> | qwen2.5:0.5b | 4 | 0% | 1,394.2 | 142.6 | Highest throughput; too slow to start |
+> | llama3:latest | 1 | 0% | 695.9 | 24.5 | Not qualifying |
+>
+> *…plus limitations, and the evidence path for every run.*
 
-Re-run the wizard at any time; it backs up your existing config first.
+## What it is not
 
-### Your first benchmark
-
-```bash
-claude
-```
-
-The first time, Claude Code asks you to approve the `aiperf` MCP server; approve it. Then ask:
-
-> Benchmark qwen2.5:0.5b with the smoke profile at concurrency 1 and summarise the result.
-
----
-
-## Typical workflow
-
-From a fresh clone to a decision you can defend. Steps 3–6 are all done by talking to Claude, or with `/sweep`, in a `claude` session in this folder.
-
-| # | Step | What to do | Time |
-|---|---|---|---|
-| 1 | **Set up** | `./quickstart.sh`: installs everything, writes `harness.yaml`, runs one test benchmark | ~5 min |
-| 2 | **Open Claude** | `claude` in this folder; approve the `aiperf` server the first time | — |
-| 3 | **Check what's runnable** | "What models can I benchmark?" Confirms each model is configured *and* served | seconds |
-| 4 | **Sanity-check** | "Run a smoke test of <model> at concurrency 1." Make sure the numbers look sane (0% errors, output length close to the profile's `osl`) | ~1 min |
-| 5 | **Sweep** | `/sweep`: every model × every concurrency level, stopping each model when it overloads. For a long sweep, use `/sweep background` and check back with `/sweep status` | 10–20 min |
-| 6 | **Confirm the shortlist** | "Repeat the best two settings 3 times each with the baseline profile and give medians and ranges." One smoke run is a signal, not a verdict | 10–30 min |
-| 7 | **Review the evidence** | Read the report in `reports/`. Spot-check a number against `benchmarks/<run_id>/profile_export_aiperf.json` | 5 min |
-| 8 | **Change and repeat** | Add a model, endpoint or workload to `harness.yaml` (or ask Claude to), then repeat from step 3. New runs never overwrite old ones, so before-and-after comparisons stay possible | — |
-
-**A worked session:**
-
-```text
-$ ./quickstart.sh --yes                      # 1. setup with defaults
-$ claude                                     # 2.
-> what models can I benchmark?               # 3. → qwen2.5:0.5b, llama3:latest (both served)
-> smoke test qwen2.5:0.5b at concurrency 1   # 4. → 103 ms TTFT p95, 130 tok/s, 0% errors
-> /sweep                                     # 5. → report: qwen best at c1 (passes 500 ms), llama3 fails at all levels
-> repeat qwen at c1 and c2 three times with baseline, give medians    # 6.
-> which run backs the c2 number?             # 7. → run IDs and evidence paths
-```
-
-**Rules of thumb**
-
-- Change one thing at a time between runs (model, endpoint, concurrency *or* profile) so differences can be explained.
-- Keep the machine quiet during runs, especially with a local model.
-- Decide with the `baseline` profile and repeats; use `smoke` only to explore.
-- Record what changed on the server side (version, settings such as `OLLAMA_NUM_PARALLEL`), because the harness can't see it.
-
----
-
-## How to use it
-
-There are three ways in, from easiest to most hands-on. All three write the same run folders.
-
-### 1. Ask Claude (interactive)
-
-Run `claude` in this folder and ask in plain language:
-
-- "What models can I benchmark?"
-- "Run the smoke profile on llama3:latest at concurrency 1, 2 and 4, and compare them."
-- "Show me the last five runs."
-- "Which model gives the most throughput while keeping p95 time to first token under 500 ms?"
-
-Claude uses the four [MCP tools](#mcp-tools). Each benchmark takes about 20–90 seconds with the `smoke` profile.
-
-The repo ships a **`benchmarking` skill** (`.claude/skills/benchmarking/SKILL.md`). It teaches Claude the procedure, how to read the metrics, the pass rule and the report format, so ad-hoc questions get the same rigour as a sweep.
-
-**The `/sweep` command** runs a full sweep in your session and saves the report:
-
-| Command | Does |
-|---|---|
-| `/sweep` | every available model, `smoke` profile, every concurrency level; progress after each run |
-| `/sweep baseline` | the same with another profile |
-| `/sweep qwen2.5:0.5b` | only the models named |
-| `/sweep background` | starts `scripts/sweep.sh` (headless; you can close Claude) |
-| `/sweep status` | progress of background sweeps and recent runs |
-
-### 2. Unattended sweep from a terminal (fire and forget)
-
-```bash
-scripts/sweep.sh      # starts a background Claude session; safe to close the terminal
-scripts/status.sh     # RUNNING / DONE / FAILED, plus recent runs
-```
-
-The sweep follows [`prompts/sweep-all-models.md`](prompts/sweep-all-models.md):
-
-- It benchmarks every available model at each concurrency level.
-- It stops a model early when it is clearly overloaded.
-- When it finishes, it writes `reports/<timestamp>-report.md`. The report has a summary, a results table, limitations and evidence paths.
-
-To run your own instructions, use `scripts/sweep.sh path/to/prompt.md`.
-
-### 3. Scripts by hand (no Claude)
-
-The MCP tools are thin wrappers around these scripts, which you can call directly:
-
-```bash
-scripts/models.sh                                # policy, profiles, models and whether they're served
-scripts/run.sh smoke 1 qwen2.5:0.5b              # profile, concurrency, model [, target]
-scripts/list.sh 10                               # last 10 runs as JSON lines
-scripts/summary.sh <run_id>                      # key metrics for a completed run
-```
-
----
+It is **not** a load generator; AIPerf does the measuring. It is **not** a monitoring system or a public leaderboard. It does **not** give Claude a shell: Claude can only call four tools, with names and values taken from your config. It is a thin, auditable layer that makes benchmarking something you can ask for.
 
 ## How it works
 
+The harness keeps three things apart:
+
+- **What may run** is defined in `harness.yaml`: endpoints, models, workloads (profiles), concurrency levels and the pass rule. Claude can't change it through the tools.
+- **How it runs** is up to the scripts. They check every value against the config, take a lock so only one benchmark runs at a time, build the AIPerf command, enforce a time limit and record the outcome.
+- **What happened** goes into `benchmarks/<run_id>/`: AIPerf's raw output plus a `run.json` record. Nothing is overwritten, and a run counts only if it fully completed.
+
+### Architecture
+
 ```mermaid
-flowchart LR
-  U[You] -->|chat or sweep.sh| CC[Claude Code]
-  CC -->|MCP stdio| MS[MCPShell<br/>mcp/tools.yaml]
-  MS -->|validated args| S[scripts/*.sh]
-  S --> CFG[(harness.yaml)]
-  S -->|aiperf profile| AP[AIPerf]
-  AP -->|OpenAI-compatible HTTP| EP[Model server<br/>Ollama · vLLM · NIM · ...]
-  AP --> D[(benchmarks/run_id/)]
-  S -->|jq filter| CC
+flowchart TB
+    you(["👤 You<br/>chat · /sweep · scripts/sweep.sh"])
+
+    subgraph CC["Claude Code"]
+        direction LR
+        skill["📘 benchmarking skill<br/>procedure · pass rule · report format"]
+        claude["🤖 Claude<br/>decides what to run"]
+    end
+
+    subgraph H["🔒 Safety boundary: aiperf-harness"]
+        direction LR
+        mcp["🔌 MCP server<br/>4 tools · argument checks<br/>mcp/tools.yaml"]
+        scripts["⚙️ scripts/<br/>check · lock · run · record"]
+        cfg[("📄 harness.yaml<br/>what may run")]
+    end
+
+    subgraph M["Measurement"]
+        direction LR
+        aiperf["📈 AIPerf<br/>load generator"]
+        server[("🖥️ Model server<br/>Ollama · vLLM · NIM · API")]
+    end
+
+    ev[("🗂️ benchmarks/run_id/<br/>raw results · run.json · COMPLETED")]
+
+    you -->|"① ask"| claude
+    skill -.->|guides| claude
+    claude -->|"② tool call"| mcp
+    mcp -->|"③ checked arguments"| scripts
+    cfg -.->|allowed values| scripts
+    scripts -->|"④ builds and runs"| aiperf
+    aiperf <-->|"⑤ load test over HTTP"| server
+    aiperf -->|"⑥ writes results"| ev
+    ev -->|"⑦ key metrics (get_summary)"| mcp
+    claude -->|"⑧ report, saved to reports/"| you
+
+    classDef person fill:#fff4e5,stroke:#e8a33d,color:#1f2328
+    classDef ai fill:#fbe9e3,stroke:#d97757,color:#1f2328
+    classDef guard fill:#e7efff,stroke:#4a6fd6,color:#1f2328
+    classDef measure fill:#edf7e1,stroke:#5e9400,color:#1f2328
+    classDef store fill:#f2f2f2,stroke:#8c959f,color:#1f2328
+    class you person
+    class claude,skill ai
+    class mcp,scripts,cfg guard
+    class aiperf,server measure
+    class ev store
+    style CC fill:#fffaf8,stroke:#d97757,color:#1f2328
+    style H fill:#f7f9ff,stroke:#4a6fd6,stroke-width:2px,stroke-dasharray:6 4,color:#1f2328
+    style M fill:#f9fcf4,stroke:#5e9400,color:#1f2328
 ```
 
-| Layer | What it does |
-|---|---|
-| **Claude Code** | Decides what to run, reads summaries, writes the report. It can only call the four tools. |
-| **MCPShell** (`mcp/tools.yaml`) | Exposes the tools over MCP. It checks each argument's shape (CEL rules) and passes only a fixed list of environment variables. |
-| **Scripts** (`scripts/`) | Check every value against `harness.yaml` (known profile, model, target and concurrency level), take a lock so only one benchmark runs at a time, run AIPerf with a time limit, and record the outcome. |
-| **Config** (`harness.yaml`) | The only place endpoints, models, workloads and the pass rule are defined. |
-| **AIPerf** | Generates load against the endpoint and writes detailed metrics. |
-| **Evidence** (`benchmarks/`) | One folder per run, never overwritten. |
+| Step | What happens | Where to look |
+|---|---|---|
+| ① | You ask in chat, type `/sweep`, or start `scripts/sweep.sh` | [`.claude/commands/sweep.md`](.claude/commands/sweep.md) |
+| ② | Claude calls one of four tools: `list_models`, `run_benchmark`, `list_runs` or `get_summary` | [`.claude/skills/benchmarking/SKILL.md`](.claude/skills/benchmarking/SKILL.md) |
+| ③ | The MCP server checks each argument's shape; anything malformed is rejected before a script runs | [`mcp/tools.yaml`](mcp/tools.yaml) |
+| ④ | The scripts check values against `harness.yaml`, take the run lock and build the AIPerf command | [`scripts/run.sh`](scripts/run.sh), [`scripts/cfg.py`](scripts/cfg.py) |
+| ⑤ | AIPerf sends the workload to the endpoint and measures every request | your `harness.yaml` target |
+| ⑥ | Results land in a new run folder, marked `COMPLETED` only if the run fully succeeded | `benchmarks/<run_id>/` |
+| ⑦ | `get_summary` reads the run folder and returns the key metrics and evidence path through the MCP server; it refuses incomplete runs | [`scripts/summary.sh`](scripts/summary.sh), [`filters/summary.jq`](filters/summary.jq) |
+| ⑧ | Claude answers with the report (summary, results, limitations, evidence) and saves it | `reports/<time>-report.md` |
 
-**Design choices**
+### A sweep, step by step
 
-- **Claude never writes AIPerf commands.** It picks names from a list, and the scripts build the command. This keeps runs comparable and blocks injection.
-- **A run counts only if it really completed.** AIPerf must exit cleanly, and its output must say it is complete and not cancelled. Only then does the run get a `COMPLETED` marker. Summaries of anything else are refused.
-- **Reports quote tool output, not memory.** The sweep prompt asks Claude to call `get_summary` for every number it reports, and to say "unavailable" when a metric is missing.
+```mermaid
+sequenceDiagram
+    autonumber
+    actor You
+    participant C as Claude Code
+    participant H as aiperf tools
+    participant S as Model server
 
-The original design notes are in [`docs/AIPerf-Minimal-Harness.md`](docs/AIPerf-Minimal-Harness.md).
+    You->>C: /sweep
+    C->>H: list_models
+    H-->>C: policy, profiles, models and whether they're served
+    loop each available model, concurrency 1 → 2 → 4 → 8
+        C->>H: run_benchmark(smoke, concurrency, model)
+        alt value not in harness.yaml
+            H-->>C: rejected (nothing ran)
+        else another run in progress
+            H-->>C: busy (wait, retry once)
+        else accepted
+            H->>S: AIPerf load test
+            H-->>C: run_id, completed / failed / timeout
+            C->>H: get_summary(run_id)
+            H-->>C: TTFT · ITL · tok/s · errors · evidence path
+        end
+        Note over C: stop this model early on a failure, any errors,<br/>or TTFT p95 above the stop limit
+    end
+    C-->>You: report: Summary · Results · Limitations · Evidence
+```
 
----
+## Commands
+
+```bash
+# In Claude Code (run `claude` in this folder)
+/sweep                          # every available model, smoke profile, every concurrency level
+/sweep baseline                 # the same with another profile
+/sweep qwen2.5:0.5b llama3      # only these models
+/sweep background               # run headless; you can close Claude
+/sweep status                   # progress of background sweeps and recent runs
+# …or just ask: "smoke test llama3 at concurrency 2", "show my last 5 runs",
+#   "which model stays under 500 ms TTFT at the highest throughput?"
+
+# Setup
+./quickstart.sh                 # interactive wizard (--yes for defaults, --no-install to only check)
+
+# Terminal, without Claude
+scripts/sweep.sh                # start an unattended sweep in the background
+scripts/status.sh               # RUNNING / DONE / FAILED and recent runs
+scripts/models.sh               # what's configured and whether it's served
+scripts/run.sh smoke 1 qwen2.5:0.5b    # one benchmark: profile, concurrency, model [, target]
+scripts/list.sh 10              # last 10 runs
+scripts/summary.sh <run_id>     # key metrics for a completed run
+```
+
+## Typical workflow
+
+| | Step | How | Time |
+|---|---|---|---|
+| 1 | Set up | `./quickstart.sh`: installs everything, writes `harness.yaml`, runs a test | ~5 min |
+| 2 | Check what's runnable | `claude`, then "what models can I benchmark?" | seconds |
+| 3 | Sanity-check | "smoke test \<model\> at concurrency 1": 0% errors? output length close to the profile? | ~1 min |
+| 4 | Sweep | `/sweep` (or `/sweep background` and come back later) | 10–20 min |
+| 5 | Confirm | "repeat the best two settings 3× with the baseline profile, give medians" | 10–30 min |
+| 6 | Check the evidence | open the report; compare a number with `benchmarks/<run_id>/profile_export_aiperf.json` | 5 min |
+| 7 | Change one thing, repeat | add a model, endpoint or profile in `harness.yaml`, then go back to step 2 | — |
+
+## Example end-to-end flow
+
+```bash
+# One-time setup
+git clone https://github.com/vedanta/aiperf-harness && cd aiperf-harness
+./quickstart.sh                       # installs tools, sets up Ollama if you want, writes harness.yaml
+
+# Benchmark
+claude                                # approve the "aiperf" MCP server the first time
+> what models can I benchmark?
+> /sweep
+#   → reports/20261218T162723Z-report.md
+
+# Add a remote endpoint and compare
+#   harness.yaml → targets: prod-vllm: { url: https://…, api_key_env: VLLM_API_KEY, models: … }
+export VLLM_API_KEY=…
+claude
+> /sweep baseline
+```
 
 ## Configuration
 
-Everything lives in `harness.yaml`. It is created by the wizard, or you can copy [`harness.example.yaml`](harness.example.yaml). Paths are relative to the config file.
+One file, `harness.yaml`, written by the wizard (see [`harness.example.yaml`](harness.example.yaml)):
 
 ```yaml
-data_dir: ./benchmarks          # one folder per run
-reports_dir: ./reports          # sweep reports and logs
+data_dir: ./benchmarks
 default_target: local-ollama
-
 targets:
   local-ollama:
-    url: http://localhost:11434 # base URL, without /v1
-    endpoint_type: chat         # chat | completions | responses ...
-    streaming: true             # needed for time-to-first-token metrics
-    api_key_env: null           # name of an env var holding the key, e.g. OPENAI_API_KEY
-    send_max_tokens: true       # send max_tokens (Ollama ignores max_completion_tokens)
+    url: http://localhost:11434
+    send_max_tokens: true                         # Ollama ignores max_completion_tokens
     models:
-      qwen2.5:0.5b:
-        tokenizer: Qwen/Qwen2.5-0.5B-Instruct   # Hugging Face id, used to size prompts
-
+      qwen2.5:0.5b: { tokenizer: Qwen/Qwen2.5-0.5B-Instruct }
 profiles:
-  smoke:    {isl: 128, osl: 64,  requests: 20, warmup_requests: 2, max_runtime_sec: 240}
-  baseline: {isl: 256, osl: 128, requests: 40, warmup_requests: 4, max_runtime_sec: 480}
-
+  smoke: { isl: 128, osl: 64, requests: 20, warmup_requests: 2, max_runtime_sec: 240 }
 policy:
   concurrency_levels: [1, 2, 4, 8]
-  ttft_p95_limit_ms: 500        # pass = 0% errors and p95 time to first token under this
-  stop_ttft_p95_ms: 5000        # a sweep stops a model once it exceeds this
+  ttft_p95_limit_ms: 500                          # pass = 0% errors and TTFT p95 under this
+  stop_ttft_p95_ms: 5000                          # a sweep gives up on a model above this
 ```
 
-<details>
-<summary><b>Common changes</b></summary>
+Remote endpoints, API keys, new workloads and environment overrides are covered in the [user guide](docs/USER-GUIDE.md#configuration).
 
-**Add a model:** pull it (`ollama pull mistral:7b`), then add it under `models:` with a tokenizer:
+## Documentation
 
-```yaml
-      mistral:7b:
-        tokenizer: mistralai/Mistral-7B-Instruct-v0.3
-```
+- **[User guide](docs/USER-GUIDE.md)**: configuration, manual setup without the wizard, results and evidence, considerations, limitations, troubleshooting, uninstalling.
+- **[Benchmarking skill](.claude/skills/benchmarking/SKILL.md)**: the rules Claude follows: procedure, outcomes, metric meanings, pass rule, report format.
+- **[`/sweep` command](.claude/commands/sweep.md)** and the **[sweep prompt](prompts/sweep-all-models.md)** it shares with `scripts/sweep.sh`.
+- **[MCP tool definitions](mcp/tools.yaml)**: the four tools and their input rules.
+- **[Design notes](docs/AIPerf-Minimal-Harness.md)**: the original minimal-harness design and acceptance checks.
 
-**Add a remote endpoint** (vLLM, NIM, a hosted API):
+## Install
 
-```yaml
-  prod-vllm:
-    url: https://vllm.internal:8000
-    endpoint_type: chat
-    streaming: true
-    api_key_env: VLLM_API_KEY     # export VLLM_API_KEY=... before running
-    send_max_tokens: false
-    models:
-      meta-llama/Llama-3.1-8B-Instruct:
-        tokenizer: unsloth/Meta-Llama-3.1-8B-Instruct
-```
+**Prerequisites:** macOS or Linux, [Claude Code](https://claude.com/claude-code), and Homebrew (macOS) or apt/dnf (Linux). The wizard handles everything else and asks before each install:
 
-Then ask Claude to "benchmark prod-vllm", or set `default_target: prod-vllm`.
-
-**Add a workload:** add an entry under `profiles:`. For example, `long-context: {isl: 4096, osl: 256, requests: 30, warmup_requests: 3, max_runtime_sec: 900}`.
-
-**Choose a tokenizer:** use the Hugging Face tokenizer for the model family. For gated models such as Meta Llama, an open mirror (for example `NousResearch/...` or `unsloth/...`) works without a token. Alternatively, set `HF_TOKEN`. The wizard checks that each tokenizer loads.
-
-**Check your edits:**
-
-```bash
-.venv/bin/python -I scripts/cfg.py check    # lists every problem at once
-scripts/models.sh                           # shows which models the endpoint actually serves
-```
-
-</details>
-
-<details>
-<summary><b>Environment overrides</b></summary>
-
-| Variable | Overrides |
+| Installed by `quickstart.sh` | For |
 |---|---|
-| `AIPERF_HARNESS_CONFIG` | path to the config file |
-| `AIPERF_HARNESS_DATA_DIR` | `data_dir` |
-| `AIPERF_HARNESS_REPORTS_DIR` | `reports_dir` |
-| `HF_TOKEN` | Hugging Face token, for gated tokenizers |
-| the variable named in `api_key_env` | the endpoint's API key |
-
-These are passed through the MCP server only if they appear in the `env:` list in `mcp/tools.yaml`. That list already includes the config overrides, `HF_TOKEN`, `OPENAI_API_KEY`, `NVIDIA_API_KEY` and `NGC_API_KEY`. Add your own key variable there if it has a different name.
-
-</details>
-
----
-
-## Results and evidence
-
-```text
-benchmarks/
-  20261218T175244Z-qwen2.5-0.5b-smoke-c1-eda3/   # <UTC time>-<model>-<profile>-c<concurrency>-<random>
-    run.json                     # harness record: target, model, profile, settings, versions, outcome
-    COMPLETED                    # present only if the run fully succeeded
-    profile_export_aiperf.json   # AIPerf summary metrics (the source of truth)
-    profile_export_aiperf.csv    # same, as CSV
-    profile_export.jsonl         # per-request records
-    console.log                  # AIPerf's console output
-    inputs.json, logs/, phases/  # AIPerf inputs and detailed logs
-reports/
-  20261218T161116Z-report.md     # report from a sweep
-  20261218T161116Z.log / .pid    # sweep log and process id
-```
-
-**Key metrics** (`scripts/summary.sh` returns these; units are included):
-
-| Metric | Meaning |
-|---|---|
-| TTFT p50 / p95 | time to first token: how long users wait before text starts |
-| ITL | inter-token latency: the gap between streamed tokens |
-| Request latency | total time per request |
-| Output tokens/sec | total generation throughput across all concurrent requests |
-| Error rate | percentage of failed requests; must be 0 to pass |
-
-There is no database. To compare runs, ask Claude, read `profile_export_aiperf.json` with `jq`, or run AIPerf's own `aiperf plot` on run folders. `reports/dashboard/build_rows.py` turns runs into a JSON table for charts.
-
----
-
-## Detailed setup (without the wizard)
-
-<details>
-<summary><b>Step-by-step manual install</b> (what <code>quickstart.sh</code> does)</summary>
+| curl, openssl, jq | downloads, run IDs, reading results |
+| [uv](https://docs.astral.sh/uv/) + Python 3.12 | AIPerf 0.15.0, in `.venv/` |
+| Go | building [MCPShell](https://github.com/inercia/MCPShell) v0.2.0 into `bin/` |
+| [Ollama](https://ollama.com) + a starter model *(optional)* | a local endpoint to benchmark |
 
 ```bash
-# 1. Tools (macOS shown; use apt/dnf on Linux)
-brew install jq uv go ollama
-
-# 2. AIPerf, pinned, in a local virtual environment
-uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python aiperf==0.15.0
-.venv/bin/aiperf --version
-
-# 3. MCPShell, the MCP server, built into ./bin
-GOBIN="$PWD/bin" go install github.com/inercia/MCPShell@v0.2.0
-
-# 4. A model server (skip if you have one)
-brew services start ollama          # or: ollama serve
-ollama pull qwen2.5:0.5b
-curl -s localhost:11434/v1/models | jq
-
-# 5. Config
-cp harness.example.yaml harness.yaml   # edit endpoints, models, tokenizers
-.venv/bin/python -I scripts/cfg.py check
-
-# 6. Try a run without Claude
-scripts/run.sh smoke 1 qwen2.5:0.5b
-scripts/summary.sh "$(scripts/list.sh 1 | jq -r .run_id)"
+git clone https://github.com/vedanta/aiperf-harness && cd aiperf-harness
+./quickstart.sh
 ```
 
-**Register with Claude Code.** Create `.mcp.json` in this folder, replacing the absolute paths:
+Prefer doing it by hand? See [manual setup](docs/USER-GUIDE.md#detailed-setup-without-the-wizard).
 
-```json
-{
-  "mcpServers": {
-    "aiperf": {
-      "type": "stdio",
-      "command": "/abs/path/aiperf-harness/bin/MCPShell",
-      "args": ["mcp", "--log-level", "error", "--tools", "/abs/path/aiperf-harness/mcp/tools.yaml"],
-      "env": { "HARNESS_ROOT": "/abs/path/aiperf-harness" }
-    }
-  }
-}
-```
+## Status
 
-To use it from any folder, run `claude mcp add -s user aiperf ...` with the same command and arguments.
+**Working, early.** Tested end to end on macOS (arm64) with Ollama:
+- the wizard, from a fresh copy;
+- two unattended sweeps (18 completed runs, 0 errors);
+- rejection of bad input, including injection and path traversal attempts.
 
-**Test a tool without Claude:**
+The Linux install paths and remote endpoints use the same code but haven't been tested as thoroughly.
 
-```bash
-bin/MCPShell exe --tools mcp/tools.yaml list_models
-bin/MCPShell exe --tools mcp/tools.yaml run_benchmark profile=smoke concurrency=1 model=qwen2.5:0.5b
-```
+**Known limits:** one benchmark at a time; concurrency sweeps with synthetic prompts only (AIPerf can do request-rate, trace replay, multi-turn and more, but those aren't wired in yet); client-side metrics only; a single smoke run is a signal, not a verdict. Details are under [considerations and limitations](docs/USER-GUIDE.md#considerations).
 
-</details>
+## Tech
 
-<details>
-<summary><b>Optional: results file browser</b></summary>
-
-The wizard can add the filesystem MCP server (`benchfs`), pointed at your data folder, so Claude can open raw run files. It needs Node. **Note:** that server can also write and delete files there. If you want it read-only, deny its write tools in `.claude/settings.json`:
-
-```json
-{ "permissions": { "deny": [
-  "mcp__benchfs__write_file", "mcp__benchfs__edit_file", "mcp__benchfs__create_directory",
-  "mcp__benchfs__move_file", "mcp__benchfs__delete_file", "mcp__benchfs__delete_directory"
-] } }
-```
-
-</details>
-
-<details>
-<summary><b>Sharing this repo</b></summary>
-
-`.gitignore` keeps the package and shared Claude Code skills and commands. It ignores data (`benchmarks/`, `reports/`), local installs (`.venv/`, `bin/`), machine-specific config (`harness.yaml`, `.mcp.json`) and Claude Code session files. Anyone who clones the repo runs `./quickstart.sh` to get their own setup.
-
-</details>
-
----
-
-## Considerations
-
-**Getting trustworthy numbers**
-
-- **Benchmark on a quiet machine.** With a local model, the harness, AIPerf and the model all share the CPU or GPU. Other apps add noise; expect around ±15% between repeated runs.
-- **Repeat runs before deciding.** One smoke run is a signal, not a verdict. Run each setting at least three times, or use the `baseline` profile.
-- **Compare like with like.** Only compare runs that share a profile and target. `run.json` records the settings, so you can check.
-- **Watch output length.** If `output_sequence_length` is far above the profile's `osl`, the server is ignoring the length limit. Set `send_max_tokens: true`.
-- **Small models flatter throughput.** A 0.5B model on a laptop says little about a 70B model on a GPU server. Benchmark what you plan to deploy.
-
-**Security**
-
-- Claude cannot run arbitrary commands through this server. It can only pick from names defined in `harness.yaml`, and every value is checked twice (the MCP rules, then the config).
-- API keys stay out of the config; only the variable *name* is stored. AIPerf receives the key as a command-line argument, though, so other users on the same machine could see it in the process list. Use a dedicated machine for keyed endpoints.
-- `sweep.sh` runs Claude headless with only the four aiperf tools allowed.
-- Benchmarks put real load on the endpoint. Don't point this at shared production servers without agreement.
-
-**Cost and time**
-
-- A `smoke` run takes about 20–90 s; a full four-level sweep of two models takes about 10–15 minutes locally.
-- Unattended sweeps use Claude Code tokens; a two-model sweep is a few dozen tool calls.
-
----
-
-## Limitations
-
-- **One benchmark at a time.** A lock prevents parallel runs, which would distort each other. A second request returns `busy`.
-- **Concurrency sweeps only.** The tools expose fixed profiles at fixed concurrency. AIPerf can also do request-rate, ramp, trace replay, multi-turn and dataset-based tests; add them as new profiles and script options.
-- **Synthetic prompts.** Inputs are random text sized by the tokenizer, not real user traffic, so cache and prefix effects aren't measured.
-- **Client-side metrics only.** There is no GPU or server telemetry; AIPerf can collect it, but it isn't wired in.
-- **Local Ollama may queue requests.** Depending on available memory, Ollama can serve as few as one request at a time per model. Our runs showed this: higher concurrency mostly added waiting time rather than throughput. `OLLAMA_NUM_PARALLEL` controls it.
-- **Tested on macOS (arm64)** with Ollama. The Linux install paths and remote endpoints follow the same code, but haven't been tested as thoroughly.
-- **No container image yet.** Installs are local to this folder.
-- **The agent can still misread results.** Check the report against the evidence paths it lists, especially before making decisions.
-
----
-
-## Troubleshooting
-
-| Symptom | Fix |
-|---|---|
-| Claude doesn't show the aiperf tools | Run `claude` *in this folder* and approve the server; check with `/mcp`. Make sure `.mcp.json` has absolute paths. |
-| `{"outcome":"rejected", ...}` | The value isn't in `harness.yaml`; the reason says which. Run `scripts/models.sh` to see what's allowed. |
-| `{"outcome":"busy"}` | Another benchmark is running. Wait, or check `scripts/status.sh`. A lock left by a crashed run is cleared automatically. |
-| Model shows `available: false` | The endpoint doesn't serve that name. Run `ollama list`, or `curl <url>/v1/models`. |
-| Tokenizer fails to load | It may be gated (set `HF_TOKEN` or use a mirror), misspelt or private. |
-| Run `failed` or `timeout` | Read `benchmarks/<run_id>/console.log` and `logs/aiperf.log`. Raise `max_runtime_sec` for slow models. |
-| Sweep shows `FAILED` | Read `reports/<timestamp>.log`; usually Claude Code isn't logged in, or `.mcp.json` is missing. |
-| Ollama not answering | Run `brew services start ollama` or `ollama serve`, then `curl localhost:11434/api/tags`. |
-| Output far longer than `osl` | Set `send_max_tokens: true` for that target. |
-| Wizard output looks garbled | Your terminal lacks Unicode or colour. Use `NO_COLOR=1 ./quickstart.sh`. |
-
-Wizard logs are in `quickstart.log`.
-
----
-
-## Reference
-
-### MCP tools
-
-| Tool | Arguments | Returns |
-|---|---|---|
-| `list_models` | — | first line: policy, profiles and default target; then one line per model with its target and whether it's served |
-| `run_benchmark` | `profile`, `concurrency`, `model`, `target` (optional) | `run_id`, `outcome` (`completed` / `failed` / `timeout` / `rejected` / `busy`) and settings |
-| `list_runs` | `limit` (1–100) | recent runs, newest first |
-| `get_summary` | `run_id` | key metrics, run record and evidence path; refuses runs without `COMPLETED` |
-
-### Project layout
-
-```text
-quickstart.sh              setup wizard
-harness.example.yaml       example config (harness.yaml is yours, git-ignored)
-mcp/tools.yaml             MCP tool definitions and input rules
-scripts/                   cfg.py (config loader/validator), run, list, summary, models, sweep, status
-.claude/skills/benchmarking/  Claude Code skill: procedure, metrics, reporting rules
-.claude/commands/sweep.md  the /sweep command
-filters/summary.jq         which metrics get_summary returns
-prompts/                   prompts for unattended sweeps
-reports/dashboard/         turns runs into chart data
-docs/                      design notes
-```
-
-### Pinned versions
-
-| Component | Version | Where to change it |
-|---|---|---|
-| AIPerf | 0.15.0 | `AIPERF_VERSION` in `quickstart.sh` |
-| MCPShell | v0.2.0 | `MCPSHELL_VERSION` in `quickstart.sh` |
-| Python | 3.12 | `PYTHON_VERSION` in `quickstart.sh` |
-
-AIPerf's output format changes between versions. `run.json` records the version used, so mixed-version comparisons can be spotted.
-
-### Uninstall
-
-Everything is inside this folder, except anything the wizard installed with your package manager (jq, uv, Go, Ollama) and Hugging Face tokenizers cached in `~/.cache/huggingface`.
-
-```bash
-rm -rf .venv bin              # tools
-rm -rf benchmarks reports     # results (keep them if you need the evidence)
-ollama rm qwen2.5:0.5b        # downloaded models, if you no longer want them
-```
-
----
+Bash (works with macOS's 3.2) · [AIPerf](https://github.com/ai-dynamo/aiperf) · [MCPShell](https://github.com/inercia/MCPShell) (YAML-defined MCP tools with CEL checks) · Python + PyYAML (config loading and validation) · jq · [Claude Code](https://claude.com/claude-code) skills, slash commands and headless mode · [uv](https://docs.astral.sh/uv/).
 
 ## License
 
-Licensed under the [Apache License, Version 2.0](LICENSE). See [`NOTICE`](NOTICE) for attribution.
-
-The repo contains no third-party code. Tools that the wizard installs keep their own licenses: AIPerf (Apache-2.0), MCPShell (MIT), and optionally Ollama (MIT) and the filesystem MCP server (MIT). Models and tokenizers you download have their own terms. Check them before you publish benchmark results for a model.
+Licensed under the [Apache License 2.0](LICENSE). Third-party tools installed by the wizard keep their own licenses; see [NOTICE](NOTICE).
