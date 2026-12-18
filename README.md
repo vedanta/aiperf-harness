@@ -195,6 +195,25 @@ scripts/list.sh 10              # last 10 runs
 scripts/summary.sh <run_id>     # key metrics for a completed run
 ```
 
+## Sample prompts
+
+Ask in plain language. These work in any MCP-capable agent:
+
+| Goal | Try |
+|---|---|
+| Get oriented | "What models can I benchmark, and are they being served right now?" |
+| Quick check | "Smoke test qwen2.5:0.5b at concurrency 1 and tell me if it passes." |
+| Full sweep | `/sweep` (Claude Code), or "Benchmark every available model at every concurrency level and write a report." |
+| Compare | "Compare my models at concurrency 1: TTFT p95, ITL, tok/s and errors in one table." |
+| Scaling | "How does qwen2.5:0.5b scale from concurrency 1 to 8? Where does it saturate?" |
+| Decide | "I need p95 time to first token under 300 ms. Which model and concurrency should I use?" |
+| Rigour | "Repeat the best two settings 3 times with the baseline profile and give medians and ranges." |
+| Evidence | "Check three numbers from the last report against get_summary and give me the evidence paths." |
+| Setup | "Add mistral:7b to the Ollama target with a suitable tokenizer." |
+| Troubleshoot | "The last run failed. Read its console log and tell me why." |
+
+More, grouped by task: **[sample prompts](docs/SAMPLE-PROMPTS.md)**.
+
 ## Typical workflow
 
 | | Step | How | Time |
@@ -256,6 +275,7 @@ Remote endpoints, API keys, new workloads and environment overrides are covered 
 - **[Benchmarking skill](.claude/skills/benchmarking/SKILL.md)**: the rules Claude follows: procedure, outcomes, metric meanings, pass rule, report format.
 - **[`/sweep` command](.claude/commands/sweep.md)** and the **[sweep prompt](prompts/sweep-all-models.md)** it shares with `scripts/sweep.sh`.
 - **[MCP tools reference](docs/MCP-TOOLS.md)**: every tool's arguments, input rules, real example outputs, outcomes and environment; plus what is deliberately *not* exposed.
+- **[Sample prompts](docs/SAMPLE-PROMPTS.md)**: what to ask, grouped by task.
 - **[Agent setup](docs/AGENTS-SETUP.md)**: connecting Claude Code (tested) and other MCP-capable agents.
 - **[`AGENTS.md`](AGENTS.md)**: agent-neutral benchmarking rules.
 - **[Design notes](docs/AIPerf-Minimal-Harness.md)**: the original minimal-harness design and acceptance checks.
