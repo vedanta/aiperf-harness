@@ -5,6 +5,10 @@
 </p>
 
 <p align="center">
+  <a href="#install"><img src="https://img.shields.io/badge/quickstart-./quickstart.sh-2ea44f?style=for-the-badge&logo=gnubash&logoColor=white" alt="Quickstart: run ./quickstart.sh"></a>
+</p>
+
+<p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
   <a href="https://github.com/ai-dynamo/aiperf"><img src="https://img.shields.io/badge/AIPerf-0.15.0-76b900" alt="AIPerf 0.15.0"></a>
   <img src="https://img.shields.io/badge/MCP-any_coding_agent-6e56cf" alt="MCP: any coding agent">
