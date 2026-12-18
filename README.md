@@ -1,7 +1,7 @@
 <h1 align="center">aiperf-harness</h1>
 
 <p align="center">
-  <em>Ask your coding agent to benchmark your LLM endpoints. Get a report you can check.</em>
+  <img src="images/architecture.png" width="900" alt="aiperf-harness architecture. You prompt a coding agent (Claude Code tested, or any MCP agent) guided by the benchmarking skill. The agent calls the aiperf-harness MCP server (MCPShell, 4 tools) inside a safety boundary; Validate &amp; run checks arguments against harness.yaml, takes a lock and applies a time limit, then runs AIPerf, which load-tests an OpenAI-compatible /v1 API (Ollama, vLLM, NVIDIA NIM, SGLang or a hosted API) over HTTP. Run artifacts are written to disk and a jq summary returns to the agent, which writes a Markdown report.">
 </p>
 
 <p align="center">
@@ -54,67 +54,21 @@ The harness keeps three things apart:
 - **How it runs** is up to the scripts. They check every value against the config, take a lock so only one benchmark runs at a time, build the AIPerf command, enforce a time limit and record the outcome.
 - **What happened** goes into `benchmarks/<run_id>/`: AIPerf's raw output plus a `run.json` record. Nothing is overwritten, and a run counts only if it fully completed.
 
-### Architecture
+### Components
 
-```mermaid
-%%{init: {"flowchart": {"htmlLabels": false, "nodeSpacing": 24, "rankSpacing": 34, "padding": 8, "curve": "basis"}}}%%
-flowchart LR
-    you(["You"])
-    skill["Skill /
-    AGENTS.md"]
-    agent["Coding
-    agent"]
+The diagram at the top shows the whole system. Each box maps to a file you can read:
 
-    subgraph H["aiperf-harness (safety boundary)"]
-        direction LR
-        mcp["MCP server
-        4 tools"]
-        scripts["Scripts
-        check · lock
-        run · record"]
-        cfg[("harness.yaml")]
-    end
-
-    aiperf["AIPerf"]
-    server[("Model
-    server")]
-    ev[("benchmarks/
-    run_id")]
-
-    you -->|①| agent
-    skill -.-> agent
-    agent -->|②| mcp
-    mcp -->|③| scripts
-    cfg -.-> scripts
-    scripts -->|④| aiperf
-    aiperf <-->|⑤| server
-    aiperf -->|⑥| ev
-    ev -.->|⑦| mcp
-    agent -.->|⑧| you
-
-    classDef person fill:#fff4e5,stroke:#e8a33d,color:#1f2328
-    classDef ai fill:#fbe9e3,stroke:#d97757,color:#1f2328
-    classDef guard fill:#e7efff,stroke:#4a6fd6,color:#1f2328
-    classDef measure fill:#edf7e1,stroke:#5e9400,color:#1f2328
-    classDef store fill:#f2f2f2,stroke:#8c959f,color:#1f2328
-    class you person
-    class agent,skill ai
-    class mcp,scripts,cfg guard
-    class aiperf,server measure
-    class ev store
-    style H fill:#f7f9ff,stroke:#4a6fd6,stroke-width:2px,stroke-dasharray:6 4,color:#1f2328
-```
-
-| Step | What happens | Where to look |
+| In the diagram | What it does | Where to look |
 |---|---|---|
-| ① | You ask in chat, type `/sweep`, or start `scripts/sweep.sh` | [`.claude/commands/sweep.md`](.claude/commands/sweep.md) |
-| ② | Claude calls one of four tools: `list_models`, `run_benchmark`, `list_runs` or `get_summary` | [`.claude/skills/benchmarking/SKILL.md`](.claude/skills/benchmarking/SKILL.md) |
-| ③ | The MCP server checks each argument's shape; anything malformed is rejected before a script runs | [`mcp/tools.yaml`](mcp/tools.yaml) |
-| ④ | The scripts check values against `harness.yaml`, take the run lock and build the AIPerf command | [`scripts/run.sh`](scripts/run.sh), [`scripts/cfg.py`](scripts/cfg.py) |
-| ⑤ | AIPerf sends the workload to the endpoint and measures every request | your `harness.yaml` target |
-| ⑥ | Results land in a new run folder, marked `COMPLETED` only if the run fully succeeded | `benchmarks/<run_id>/` |
-| ⑦ | `get_summary` reads the run folder and returns the key metrics and evidence path through the MCP server; it refuses incomplete runs | [`scripts/summary.sh`](scripts/summary.sh), [`filters/summary.jq`](filters/summary.jq) |
-| ⑧ | The agent answers with the report (summary, results, limitations, evidence) and saves it | `reports/<time>-report.md` |
+| You, Coding agent | You ask in chat, type `/sweep`, or start `scripts/sweep.sh`; the agent decides what to run | [`.claude/commands/sweep.md`](.claude/commands/sweep.md) |
+| Benchmarking skill | The agent's rules: procedure, outcomes, metric meanings, pass rule, report format | [`SKILL.md`](.claude/skills/benchmarking/SKILL.md), [`AGENTS.md`](AGENTS.md) |
+| MCP server | Exposes four tools (`list_models`, `run_benchmark`, `list_runs`, `get_summary`) and rejects malformed arguments before any script runs | [`mcp/tools.yaml`](mcp/tools.yaml) |
+| Validate & run | Checks values against `harness.yaml`, takes the run lock, builds the AIPerf command and enforces the time limit | [`scripts/run.sh`](scripts/run.sh), [`scripts/cfg.py`](scripts/cfg.py) |
+| harness.yaml | What may run: targets, models, profiles, concurrency levels, the pass rule | [`harness.example.yaml`](harness.example.yaml) |
+| AIPerf | Sends the workload to the endpoint over HTTP and measures every request | [AIPerf](https://github.com/ai-dynamo/aiperf) |
+| Run artifacts | One folder per run, marked `COMPLETED` only if the run fully succeeded | `benchmarks/<run_id>/` |
+| summary · jq | `get_summary` returns key metrics and the evidence path, and refuses incomplete runs | [`scripts/summary.sh`](scripts/summary.sh), [`filters/summary.jq`](filters/summary.jq) |
+| Markdown report | Summary, results, limitations and evidence | `reports/<time>-report.md` |
 
 ### A sweep, step by step
 

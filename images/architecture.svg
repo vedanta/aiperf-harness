@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 760" width="1200" height="760" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', Helvetica, Arial, sans-serif">
+<defs><filter id="sh" x="-10%" y="-20%" width="120%" height="150%"><feDropShadow dx="0" dy="2" stdDeviation="2.5" flood-color="#0b1f33" flood-opacity=".10"/></filter><marker id="a-6b47c7" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#6b47c7"/></marker><marker id="s-6b47c7" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#6b47c7"/></marker><marker id="a-2f63c9" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#2f63c9"/></marker><marker id="s-2f63c9" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#2f63c9"/></marker><marker id="a-0f7a5c" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#0f7a5c"/></marker><marker id="s-0f7a5c" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#0f7a5c"/></marker><marker id="a-1b2733" viewBox="0 0 10 10" refX="8.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#1b2733"/></marker><marker id="s-1b2733" viewBox="0 0 10 10" refX="1.5" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M10 0L0 5L10 10z" fill="#1b2733"/></marker></defs>
+<rect width="1200" height="760" rx="16" fill="#ffffff"/>
+<text x="600.0" y="50" font-size="30" font-weight="800" fill="#1b2733" text-anchor="middle" letter-spacing="-0.5">aiperf-harness</text>
+<text x="600.0" y="76" font-size="15" font-weight="400" fill="#5a6878" text-anchor="middle" >Ask your coding agent to benchmark LLM endpoints. Get a report you can check.</text>
+<rect x="24" y="100" width="320" height="600" rx="18" fill="#f2f6ff" stroke="#2f63c9" stroke-opacity=".25"/>
+<g transform="translate(44,118) scale(0.9166666666666666)" fill="none" stroke="#2f63c9" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 13v2M15 13v2M2 14h2M20 14h2"/></g>
+<text x="76" y="136" font-size="19" font-weight="700" fill="#2f63c9" text-anchor="start" >Coding agent</text>
+<text x="44" y="162" font-size="13" font-weight="400" fill="#5a6878" text-anchor="start" >Claude Code (tested) or any MCP agent</text>
+<rect x="48" y="180" width="272" height="60" rx="12" fill="#ffffff" stroke="#2f63c9" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="78" cy="210.0" r="17" fill="#e3ecff"/>
+<g transform="translate(67,199.0) scale(0.9166666666666666)" fill="none" stroke="#2f63c9" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></g>
+<text x="106" y="207.0" font-size="16" font-weight="700" fill="#1b2733" text-anchor="start" >You</text>
+<text x="106" y="226.0" font-size="12.5" font-weight="400" fill="#5a6878" text-anchor="start" >chat · /sweep · sweep.sh</text>
+<rect x="48" y="270" width="272" height="60" rx="12" fill="#ffffff" stroke="#2f63c9" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="78" cy="300.0" r="17" fill="#e3ecff"/>
+<g transform="translate(67,289.0) scale(0.9166666666666666)" fill="none" stroke="#2f63c9" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 8V4"/><circle cx="12" cy="3" r="1"/><path d="M9 13v2M15 13v2M2 14h2M20 14h2"/></g>
+<text x="106" y="297.0" font-size="16" font-weight="700" fill="#1b2733" text-anchor="start" >Coding agent</text>
+<text x="106" y="316.0" font-size="12.5" font-weight="400" fill="#5a6878" text-anchor="start" >decides what to run</text>
+<rect x="72" y="342" width="224" height="40" rx="10" fill="#ffffff" stroke="#2f63c9" stroke-opacity=".45" stroke-dasharray="4 3"/>
+<g transform="translate(84,351) scale(0.8333333333333334)" fill="none" stroke="#2f63c9" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4h6a4 4 0 0 1 4 4v13a3 3 0 0 0-3-3H2z"/><path d="M22 4h-6a4 4 0 0 0-4 4v13a3 3 0 0 1 3-3h7z"/></g>
+<text x="112" y="360" font-size="13" font-weight="700" fill="#1b2733" text-anchor="start" >Benchmarking skill</text>
+<text x="112" y="375" font-size="11.5" font-weight="400" fill="#5a6878" text-anchor="start" >SKILL.md · AGENTS.md</text>
+<rect x="48" y="600" width="272" height="60" rx="12" fill="#2f63c9" stroke="#2f63c9" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="78" cy="630.0" r="17" fill="#ffffff33"/>
+<g transform="translate(67,619.0) scale(0.9166666666666666)" fill="none" stroke="#ffffff" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h5"/></g>
+<text x="106" y="627.0" font-size="16" font-weight="700" fill="#ffffff" text-anchor="start" >Markdown report</text>
+<text x="106" y="646.0" font-size="12.5" font-weight="400" fill="#e8eefc" text-anchor="start" >summary · results · evidence</text>
+<path d="M184 240 V266" fill="none" stroke="#2f63c9" stroke-width="2" marker-end="url(#a-2f63c9)"/>
+<rect x="155.7" y="242" width="56.599999999999994" height="22" rx="11" fill="#ffffff" stroke="#2f63c9" stroke-opacity=".35"/>
+<text x="184" y="257.5" font-size="12" font-weight="600" fill="#2f63c9" text-anchor="middle" >prompt</text>
+<path d="M184 382 V596" fill="none" stroke="#2f63c9" stroke-width="2" marker-end="url(#a-2f63c9)"/>
+<rect x="130.85" y="479" width="106.3" height="22" rx="11" fill="#ffffff" stroke="#2f63c9" stroke-opacity=".35"/>
+<text x="184" y="494.5" font-size="12" font-weight="600" fill="#2f63c9" text-anchor="middle" >writes report</text>
+<rect x="392" y="100" width="464" height="600" rx="18" fill="#effaf5" stroke="#0f7a5c" stroke-opacity=".25"/>
+<g transform="translate(412,118) scale(0.9166666666666666)" fill="none" stroke="#0f7a5c" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></g>
+<text x="444" y="136" font-size="19" font-weight="700" fill="#0f7a5c" text-anchor="start" >aiperf-harness</text>
+<text x="412" y="162" font-size="13" font-weight="400" fill="#5a6878" text-anchor="start" >Runs only what harness.yaml allows · one run at a time</text>
+<rect x="410" y="244" width="436" height="214" rx="14" fill="#ffffff" fill-opacity=".55" stroke="#0f7a5c" stroke-width="1.6" stroke-dasharray="7 5"/>
+<rect x="428" y="232" width="150" height="24" rx="12" fill="#0f7a5c"/>
+<g transform="translate(438,237) scale(0.5833333333333334)" fill="none" stroke="#ffffff" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></g>
+<text x="458" y="249" font-size="12.5" font-weight="700" fill="#ffffff" text-anchor="start" >Safety boundary</text>
+<rect x="436" y="270" width="200" height="60" rx="12" fill="#ffffff" stroke="#0f7a5c" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="466" cy="300.0" r="17" fill="#daf3e8"/>
+<g transform="translate(455,289.0) scale(0.9166666666666666)" fill="none" stroke="#0f7a5c" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22v-5"/><path d="M9 8V2M15 8V2"/><path d="M18 8v4a6 6 0 0 1-12 0V8z"/></g>
+<text x="494" y="297.0" font-size="16" font-weight="700" fill="#1b2733" text-anchor="start" >MCP server</text>
+<text x="494" y="316.0" font-size="12.5" font-weight="400" fill="#5a6878" text-anchor="start" >MCPShell · 4 tools</text>
+<rect x="436" y="380" width="200" height="60" rx="12" fill="#ffffff" stroke="#0f7a5c" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="466" cy="410.0" r="17" fill="#daf3e8"/>
+<g transform="translate(455,399.0) scale(0.9166666666666666)" fill="none" stroke="#0f7a5c" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></g>
+<text x="494" y="407.0" font-size="16" font-weight="700" fill="#1b2733" text-anchor="start" >Validate &amp; run</text>
+<text x="494" y="426.0" font-size="12.5" font-weight="400" fill="#5a6878" text-anchor="start" >check · lock · time limit</text>
+<rect x="660" y="380" width="176" height="60" rx="12" fill="#ffffff" stroke="#0f7a5c" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="690" cy="410.0" r="17" fill="#daf3e8"/>
+<g transform="translate(679,399.0) scale(0.9166666666666666)" fill="none" stroke="#0f7a5c" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></g>
+<text x="718" y="407.0" font-size="16" font-weight="700" fill="#1b2733" text-anchor="start" >harness.yaml</text>
+<text x="718" y="426.0" font-size="12.5" font-weight="400" fill="#5a6878" text-anchor="start" >what may run</text>
+<rect x="436" y="490" width="200" height="60" rx="12" fill="#ffffff" stroke="#0f7a5c" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="466" cy="520.0" r="17" fill="#daf3e8"/>
+<g transform="translate(455,509.0) scale(0.9166666666666666)" fill="none" stroke="#0f7a5c" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></g>
+<text x="494" y="517.0" font-size="16" font-weight="700" fill="#1b2733" text-anchor="start" >AIPerf</text>
+<text x="494" y="536.0" font-size="12.5" font-weight="400" fill="#5a6878" text-anchor="start" >load generator</text>
+<rect x="436" y="600" width="200" height="60" rx="12" fill="#ffffff" stroke="#0f7a5c" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="466" cy="630.0" r="17" fill="#daf3e8"/>
+<g transform="translate(455,619.0) scale(0.9166666666666666)" fill="none" stroke="#0f7a5c" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></g>
+<text x="494" y="627.0" font-size="16" font-weight="700" fill="#1b2733" text-anchor="start" >Run artifacts</text>
+<text x="494" y="646.0" font-size="12.5" font-weight="400" fill="#5a6878" text-anchor="start" >raw results · run.json</text>
+<path d="M536 330 V376" fill="none" stroke="#0f7a5c" stroke-width="2" marker-end="url(#a-0f7a5c)"/>
+<path d="M660 410 H640" fill="none" stroke="#0f7a5c" stroke-width="2" marker-end="url(#a-0f7a5c)"/>
+<path d="M536 440 V486" fill="none" stroke="#0f7a5c" stroke-width="2" marker-end="url(#a-0f7a5c)"/>
+<rect x="553.8" y="452" width="42.4" height="22" rx="11" fill="#ffffff" stroke="#0f7a5c" stroke-opacity=".35"/>
+<text x="575" y="467.5" font-size="12" font-weight="600" fill="#0f7a5c" text-anchor="middle" >runs</text>
+<path d="M536 550 V596" fill="none" stroke="#0f7a5c" stroke-width="2" marker-end="url(#a-0f7a5c)"/>
+<rect x="552.7" y="562" width="56.599999999999994" height="22" rx="11" fill="#ffffff" stroke="#0f7a5c" stroke-opacity=".35"/>
+<text x="581" y="577.5" font-size="12" font-weight="600" fill="#0f7a5c" text-anchor="middle" >writes</text>
+<path d="M436 630 H420 V352 H476 V334" fill="none" stroke="#0f7a5c" stroke-width="2" marker-end="url(#a-0f7a5c)"/>
+<rect x="400" y="466" width="40" height="96" rx="11" fill="#ffffff" stroke="#0f7a5c" stroke-opacity=".35"/>
+<text x="420" y="514" font-size="12" font-weight="600" fill="#0f7a5c" text-anchor="middle" transform="rotate(-90 420 514)">summary · jq</text>
+<path d="M320 300 H432" fill="none" stroke="#1b2733" stroke-width="2" marker-end="url(#a-1b2733)" marker-start="url(#s-1b2733)"/>
+<rect x="358.35" y="289" width="35.3" height="22" rx="11" fill="#ffffff" stroke="#1b2733" stroke-opacity=".35"/>
+<text x="376" y="304.5" font-size="12" font-weight="600" fill="#1b2733" text-anchor="middle" >MCP</text>
+<rect x="904" y="100" width="272" height="600" rx="18" fill="#f6f2ff" stroke="#6b47c7" stroke-opacity=".25"/>
+<g transform="translate(924,118) scale(0.9166666666666666)" fill="none" stroke="#6b47c7" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="8" rx="2"/><rect x="2" y="13" width="20" height="8" rx="2"/><path d="M6 7h.01M6 17h.01"/></g>
+<text x="956" y="136" font-size="19" font-weight="700" fill="#6b47c7" text-anchor="start" >Model server</text>
+<text x="924" y="162" font-size="13" font-weight="400" fill="#5a6878" text-anchor="start" >One endpoint · local or remote</text>
+<rect x="928" y="180" width="104" height="30" rx="15" fill="#ffffff" stroke="#6b47c7" stroke-opacity=".5"/>
+<text x="980.0" y="200" font-size="13" font-weight="600" fill="#6b47c7" text-anchor="middle" >Ollama</text>
+<rect x="1048" y="180" width="104" height="30" rx="15" fill="#ffffff" stroke="#6b47c7" stroke-opacity=".5"/>
+<text x="1100.0" y="200" font-size="13" font-weight="600" fill="#6b47c7" text-anchor="middle" >vLLM</text>
+<rect x="928" y="226" width="104" height="30" rx="15" fill="#ffffff" stroke="#6b47c7" stroke-opacity=".5"/>
+<text x="980.0" y="246" font-size="13" font-weight="600" fill="#6b47c7" text-anchor="middle" >NVIDIA NIM</text>
+<rect x="1048" y="226" width="104" height="30" rx="15" fill="#ffffff" stroke="#6b47c7" stroke-opacity=".5"/>
+<text x="1100.0" y="246" font-size="13" font-weight="600" fill="#6b47c7" text-anchor="middle" >SGLang</text>
+<rect x="928" y="272" width="224" height="30" rx="15" fill="#ffffff" stroke="#6b47c7" stroke-opacity=".5"/>
+<text x="1040.0" y="292" font-size="13" font-weight="600" fill="#6b47c7" text-anchor="middle" >Hosted API</text>
+<path d="M1040 302 V330" stroke="#6b47c7" stroke-width="2" fill="none" stroke-dasharray="3 3"/>
+<rect x="928" y="330" width="224" height="58" rx="12" fill="#ebe3ff" stroke="#6b47c7" stroke-opacity=".35"/>
+<text x="1040" y="355" font-size="13" font-weight="700" fill="#6b47c7" text-anchor="middle" >any OpenAI-compatible</text>
+<text x="1040" y="374" font-size="13" font-weight="400" fill="#6b47c7" text-anchor="middle" >server works</text>
+<path d="M1040 388 V486" fill="none" stroke="#6b47c7" stroke-width="2" marker-end="url(#a-6b47c7)"/>
+<rect x="928" y="490" width="224" height="60" rx="12" fill="#ffffff" stroke="#6b47c7" stroke-width="1.5" filter="url(#sh)"/>
+<circle cx="958" cy="520.0" r="17" fill="#ebe3ff"/>
+<g transform="translate(947,509.0) scale(0.9166666666666666)" fill="none" stroke="#6b47c7" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></g>
+<text x="986" y="517.0" font-size="16" font-weight="700" fill="#1b2733" text-anchor="start" >/v1 API</text>
+<text x="986" y="536.0" font-size="12.5" font-weight="400" fill="#5a6878" text-anchor="start" >chat · completions</text>
+<path d="M636 520 H924" fill="none" stroke="#1b2733" stroke-width="2" marker-end="url(#a-1b2733)" marker-start="url(#s-1b2733)"/>
+<rect x="723.3" y="509" width="113.39999999999999" height="22" rx="11" fill="#ffffff" stroke="#1b2733" stroke-opacity=".35"/>
+<text x="780" y="524.5" font-size="12" font-weight="600" fill="#1b2733" text-anchor="middle" >HTTP load test</text>
+<g transform="translate(60,713) scale(0.75)" fill="none" stroke="#5a6878" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></g>
+<text x="86" y="728" font-size="13" font-weight="500" fill="#5a6878" text-anchor="start" >Only configured values run</text>
+<g transform="translate(340,713) scale(0.75)" fill="none" stroke="#5a6878" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></g>
+<text x="366" y="728" font-size="13" font-weight="500" fill="#5a6878" text-anchor="start" >Bounded, one run at a time</text>
+<g transform="translate(620,713) scale(0.75)" fill="none" stroke="#5a6878" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></g>
+<text x="646" y="728" font-size="13" font-weight="500" fill="#5a6878" text-anchor="start" >Every run kept as evidence</text>
+<g transform="translate(900,713) scale(0.75)" fill="none" stroke="#5a6878" stroke-width="2.00" stroke-linecap="round" stroke-linejoin="round"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></g>
+<text x="926" y="728" font-size="13" font-weight="500" fill="#5a6878" text-anchor="start" >Numbers come from get_summary</text>
+</svg>
