@@ -7,7 +7,7 @@ Connect the `aiperf` MCP server first: see [docs/AGENTS-SETUP.md](docs/AGENTS-SE
 For a full sweep, follow [`prompts/sweep-all-models.md`](prompts/sweep-all-models.md).
 
 
-This repo exposes AIPerf through six MCP tools on the `aiperf` server. Everything that can be run is defined in `harness.yaml`; the tools refuse anything else. Never build or run `aiperf` commands yourself, and never edit `benchmarks/` — runs are evidence.
+This repo exposes AIPerf through seven MCP tools on the `aiperf` server. Everything that can be run is defined in `harness.yaml`; the tools refuse anything else. Never build or run `aiperf` commands yourself, and never edit `benchmarks/` — runs are evidence.
 
 ## Tools
 
@@ -16,6 +16,7 @@ This repo exposes AIPerf through six MCP tools on the `aiperf` server. Everythin
 | `list_models` | Start here. Line 1 is the policy: `concurrency_levels`, `ttft_p95_limit_ms` (L), `stop_ttft_p95_ms` (S), the profiles and `default_target`. Then one line per model with its `target` and `available` (is it actually served right now). |
 | `preflight(target?, quick?)` | Check everything is ready without benchmarking: config, AIPerf, folders, lock; per target the API key and endpoint; per model served, tokenizer, and a 1-token request. Each failing check has a `hint` with the fix. `quick: true` skips the tokenizer and request checks. |
 | `endpoint_info(target?)` | Everything each server offers, not only configured models: parameters, quantization, size, context length, whether it's loaded in memory (Ollama), `max_model_len` (vLLM). `configured: true` means it can be benchmarked. Use it for "what models are available?" and to suggest models to add. |
+| `model_card(model?, target?, hub?, save?)` | Query the endpoint and build model cards: server facts (architecture, parameters, quantization, context, license), Hugging Face metadata, and benchmark history with the best qualifying setting. Empty `model` = every served model. `save: true` writes Markdown to `reports/model-cards/`. Use it for "tell me about this model" or "compare the models". |
 | `run_benchmark(profile, concurrency, model, target?)` | Run one benchmark and wait for it (20 s to several minutes). Returns `run_id` and `outcome`. |
 | `list_runs(limit?)` | Recent runs, newest first. Use it to find run IDs — never guess or construct one. |
 | `get_summary(run_id)` | Metrics for a **completed** run, plus `evidence_path`. Every number you report must come from here. |

@@ -64,6 +64,43 @@ mcp:
         env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG, OPENAI_API_KEY, NVIDIA_API_KEY, NGC_API_KEY]
         command: '"$HARNESS_ROOT/scripts/endpoint.sh" --json ''{{ .target }}'''
 
+    - name: model_card
+      description: |
+        Query the endpoint and build model cards. With a model: one card. With model empty: a card
+        for every model each endpoint serves (and every configured model). A card holds what the
+        server reports (architecture, parameters, exact parameter count, quantization, context length,
+        layers, vocabulary, capabilities, size, memory use, license), public Hugging Face metadata for
+        its tokenizer repo (license, task, base model, downloads), whether each profile fits the context,
+        and its benchmark history from completed runs: per profile and concurrency the run count, median
+        TTFT p95 (and range), ITL p95 and tok/s, pass/fail against the policy, and the best qualifying
+        setting with an evidence run. Runs that didn't complete, ignored the output length, or used older
+        profile settings are excluded and counted. save=true also writes Markdown cards and an index to
+        <reports_dir>/model-cards/ and returns their paths. Otherwise read-only.
+      params:
+        model:
+          type: string
+          description: "Model name as the server knows it (see endpoint_info); empty = every model"
+          default: ""
+        target:
+          type: string
+          description: "Target name; empty = the target that configures the model, or every target when model is empty"
+          default: ""
+        hub:
+          type: boolean
+          description: "Look up Hugging Face metadata (needs internet)"
+          default: true
+        save:
+          type: boolean
+          description: "Also write Markdown cards to reports/model-cards/"
+          default: false
+      constraints:
+        - "model == '' || model.matches('^[A-Za-z0-9][A-Za-z0-9._:/-]{0,120}$')"
+        - "target == '' || target.matches('^[A-Za-z0-9][A-Za-z0-9._:/-]{0,60}$')"
+      run:
+        timeout: "3m"
+        env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG, AIPERF_HARNESS_DATA_DIR, AIPERF_HARNESS_REPORTS_DIR, OPENAI_API_KEY, NVIDIA_API_KEY, NGC_API_KEY]
+        command: '"$HARNESS_ROOT/scripts/card.sh" --json {{ if not .hub }}--no-hub{{ end }} {{ if .save }}--save{{ end }} {{ if .model }}''{{ .model }}''{{ else }}--all{{ end }} ''{{ .target }}'''
+
     - name: run_benchmark
       description: |
         Execute one bounded AIPerf run and wait for it to finish. Returns run_id, outcome

@@ -1,12 +1,13 @@
 # MCP tools reference
 
-The `aiperf` MCP server is everything a coding agent can do with this harness. It is [MCPShell](https://github.com/inercia/MCPShell) running the definitions in [`mcp/tools.yaml`](../mcp/tools.yaml), over stdio. It exposes **six tools and nothing else**: no shell, no file access, no way to change the config.
+The `aiperf` MCP server is everything a coding agent can do with this harness. It is [MCPShell](https://github.com/inercia/MCPShell) running the definitions in [`mcp/tools.yaml`](../mcp/tools.yaml), over stdio. It exposes **seven tools and nothing else**: no shell, no file access (apart from `model_card` writing its Markdown cards when asked), no way to change the config.
 
 | Tool | Purpose | Arguments | Time limit |
 |---|---|---|---|
 | [`list_models`](#list_models) | What can be benchmarked, and the rules | none | 20 s |
 | [`preflight`](#preflight) | Is everything ready? With the fix for anything that isn't | `target`?, `quick`? | 10 min |
 | [`endpoint_info`](#endpoint_info) | Every model each server offers, with details | `target`? | 60 s |
+| [`model_card`](#model_card) | Model cards: server facts, Hugging Face metadata, benchmark history | `model`?, `target`?, `hub`?, `save`? | 3 min |
 | [`run_benchmark`](#run_benchmark) | Run one benchmark and wait for it | `profile`, `concurrency`, `model`, `target`? | 30 min |
 | [`list_runs`](#list_runs) | Recent runs, newest first | `limit`? | 15 s |
 | [`get_summary`](#get_summary) | Key metrics for one completed run | `run_id` | 15 s |
@@ -154,6 +155,54 @@ local-ollama (default)  http://localhost:11434
 
 ---
 
+## `model_card`
+
+**Queries the endpoint and builds model cards.** It combines what the server reports about a model, public Hugging Face metadata and your benchmark history into one card. Pass a model to get one card; leave it empty to get a card for every model each endpoint serves, including models you haven't configured.
+
+| Argument | Type | Default | Rule |
+|---|---|---|---|
+| `model` | string | `""` (every model) | empty, or `^[A-Za-z0-9][A-Za-z0-9._:/-]{0,120}$` |
+| `target` | string | `""` | empty, or a configured target name |
+| `hub` | boolean | `true` | `false` skips the Hugging Face lookup (offline) |
+| `save` | boolean | `false` | `true` also writes `<reports_dir>/model-cards/<target>--<model>.md` and an index `README.md` |
+
+| Section | Source | Contents |
+|---|---|---|
+| `server` | `/v1/models`; on Ollama also `/api/show`, `/api/tags`, `/api/ps` | served, architecture, parameters and exact count, quantization, format, context length, layers, heads, embedding size, vocabulary, capabilities, license, size on disk, loaded and memory; `max_model_len` on vLLM |
+| `hub` | `huggingface.co/api/models/<tokenizer>` | repo link, license, task, base model, languages, downloads, likes, gated. This describes the tokenizer repo, usually the original model, not necessarily the exact build being served. |
+| `profiles` | `harness.yaml` | each profile's `isl` + `osl` and whether it fits the context |
+| `benchmarks` | completed runs in the data folder | per profile and concurrency: runs, median TTFT p95 and range, ITL p95, tok/s, how many passed, pass/fail, latest run; the best qualifying setting per profile with an evidence run; counts of excluded runs (not completed, output length ignored, older profile settings) |
+
+The pass rule is the policy's: 0% errors and median TTFT p95 below `ttft_p95_limit_ms`. A real example, trimmed:
+
+```json
+{
+ "model": "qwen2.5:0.5b", "target": "local-ollama", "configured": true,
+ "server": {"served": true, "server": "Ollama 0.12.9", "architecture": "qwen2", "parameters": "494.03M",
+            "parameter_count": 494032768, "quantization": "Q4_K_M", "context_length": 32768,
+            "layers": 24, "capabilities": ["completion", "tools"], "size_gb": 0.4, "loaded": false},
+ "hub": {"repo": "Qwen/Qwen2.5-0.5B-Instruct", "license": "apache-2.0", "task": "text-generation",
+         "base_model": "Qwen/Qwen2.5-0.5B", "downloads": 3613887},
+ "benchmarks": {
+  "pass_rule": "0% errors and median TTFT p95 < 500 ms", "runs_used": 12,
+  "points": [
+   {"profile": "smoke", "concurrency": 1, "runs": 4, "ttft_p95_ms_median": 119.6, "ttft_p95_ms_range": [107, 145],
+    "tok_s_median": 123.9, "passed": 4, "pass": true},
+   {"profile": "smoke", "concurrency": 2, "runs": 3, "ttft_p95_ms_median": 547.4, "ttft_p95_ms_range": [490, 561],
+    "tok_s_median": 138.7, "passed": 1, "pass": false}
+  ],
+  "best": {"smoke": {"concurrency": 1, "tok_s_median": 123.9, "ttft_p95_ms_median": 119.6, "runs": 4,
+                     "evidence_run": "20261218T175244Z-qwen2.5-0.5b-smoke-c1-eda3"}}
+ }
+}
+```
+
+With `model` empty the result is `{"cards": [...]}`. With `save: true` it also has `"saved": [paths]`. Apart from those Markdown files the tool is read-only.
+
+In a terminal, `scripts/card.sh <model>` prints the card, and `scripts/card.sh --all --save` writes Markdown cards for every model.
+
+---
+
 ## `run_benchmark`
 
 Runs one bounded AIPerf benchmark and **waits for it to finish**: about 20–90 s for `smoke`, longer for big models or profiles.
@@ -285,12 +334,12 @@ MCPShell passes only these variables; everything else in your shell is hidden fr
 | Tool | Variables |
 |---|---|
 | all | `HARNESS_ROOT`, `AIPERF_HARNESS_CONFIG` |
-| `preflight`, `run_benchmark`, `list_runs`, `get_summary` | `AIPERF_HARNESS_DATA_DIR` |
-| `preflight` | `AIPERF_HARNESS_REPORTS_DIR` |
+| `preflight`, `model_card`, `run_benchmark`, `list_runs`, `get_summary` | `AIPERF_HARNESS_DATA_DIR` |
+| `preflight`, `model_card` | `AIPERF_HARNESS_REPORTS_DIR` |
 | `preflight`, `run_benchmark` | `HOME` (tokenizer cache), `HF_TOKEN` |
-| `preflight`, `endpoint_info`, `run_benchmark` | `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `NGC_API_KEY` |
+| `preflight`, `endpoint_info`, `model_card`, `run_benchmark` | `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `NGC_API_KEY` |
 
-If a target's `api_key_env` uses another variable name, add it to the `env:` lists of `preflight`, `endpoint_info` and `run_benchmark` in `mcp/tools.yaml`. Otherwise the run fails with "env var … is not set".
+If a target's `api_key_env` uses another variable name, add it to the `env:` lists of `preflight`, `endpoint_info`, `model_card` and `run_benchmark` in `mcp/tools.yaml`. Otherwise the run fails with "env var … is not set".
 
 ## Using the server
 

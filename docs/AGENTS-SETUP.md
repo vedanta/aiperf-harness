@@ -1,6 +1,6 @@
 # Connecting a coding agent
 
-The harness is a standard **stdio MCP server**. Any coding agent that supports MCP can use its six tools. Each agent just needs to be told how to start the server.
+The harness is a standard **stdio MCP server**. Any coding agent that supports MCP can use its seven tools. Each agent just needs to be told how to start the server.
 
 | Agent | Status |
 |---|---|
@@ -44,7 +44,7 @@ The wizard writes `.mcp.json` in the repo:
 
 ```bash
 claude -p "$(cat prompts/sweep-all-models.md)" --mcp-config .mcp.json --strict-mcp-config \
-  --allowedTools "mcp__aiperf__list_models,mcp__aiperf__preflight,mcp__aiperf__endpoint_info,mcp__aiperf__run_benchmark,mcp__aiperf__list_runs,mcp__aiperf__get_summary"
+  --allowedTools "mcp__aiperf__list_models,mcp__aiperf__preflight,mcp__aiperf__endpoint_info,mcp__aiperf__model_card,mcp__aiperf__run_benchmark,mcp__aiperf__list_runs,mcp__aiperf__get_summary"
 ```
 
 - To use it from any folder: `claude mcp add -s user aiperf -e HARNESS_ROOT=/abs/path/aiperf-harness -- /abs/path/aiperf-harness/bin/MCPShell mcp --log-level error --tools /abs/path/aiperf-harness/mcp/tools.yaml`
@@ -125,7 +125,7 @@ HARNESS_ROOT="$PWD" bin/MCPShell exe --log-level error --tools mcp/tools.yaml li
 
 ## Safety notes for any agent
 
-- Allow only the six `aiperf` tools for unattended runs. Most agents have an allow-list or an approval mode.
+- Allow only the seven `aiperf` tools for unattended runs. Most agents have an allow-list or an approval mode.
 - The server never gives the agent a shell, but your agent may have its own shell tool. For benchmarking sessions, consider turning that off or requiring approval for it.
 - API keys are read from environment variables named in `harness.yaml`. Make sure the agent's MCP config passes them through (`env`), and add their names to `run_benchmark`'s `env:` list in `mcp/tools.yaml`.
 

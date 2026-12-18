@@ -11,6 +11,9 @@ The agent can only run what `harness.yaml` defines. If you ask for a model, prof
 - `/preflight` *(Claude Code)*, or: Run a preflight check and tell me what to fix before benchmarking.
 - `/models` *(Claude Code)*, or: What models does the endpoint serve? Show size, context length, and which ones are configured.
 - Which models on the server aren't in harness.yaml yet? Suggest tokenizers for them.
+- `/model-card` *(Claude Code)*, or: Build model cards for every model the endpoint serves and compare them.
+- Show me the model card for llama3:latest. What's its best setting, and how solid is that result?
+- Build model cards for all models and save them as Markdown.
 - What models can I benchmark, and are they all being served right now?
 - What profiles and concurrency levels are allowed, and what's the pass rule?
 - Show me my last 10 benchmark runs.

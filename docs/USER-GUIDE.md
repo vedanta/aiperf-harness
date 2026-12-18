@@ -91,12 +91,12 @@ For a server that needs a token, put the **name** of an environment variable in 
     api_key_env: VLLM_API_KEY
 ```
 
-Every request then carries `Authorization: Bearer <key>`: the benchmark (passed to AIPerf as `--api-key`), `list_models`, `preflight` and `endpoint_info`. If the variable isn't set, the run fails at once with "env var … is not set", and `preflight` reports it with the fix.
+Every request then carries `Authorization: Bearer <key>`: the benchmark (passed to AIPerf as `--api-key`), `list_models`, `preflight`, `endpoint_info` and `model_card`. If the variable isn't set, the run fails at once with "env var … is not set", and `preflight` reports it with the fix.
 
 For the key to reach the tools:
 
 1. Export it where your agent is started (`export VLLM_API_KEY=…`), or set it in the agent's MCP config `env` block.
-2. MCPShell passes only allow-listed variables to the tools. `OPENAI_API_KEY`, `NVIDIA_API_KEY` and `NGC_API_KEY` are already on the list. For any other name, add it to the `env:` lists of `preflight`, `endpoint_info` and `run_benchmark` in `mcp/tools.yaml`.
+2. MCPShell passes only allow-listed variables to the tools. `OPENAI_API_KEY`, `NVIDIA_API_KEY` and `NGC_API_KEY` are already on the list. For any other name, add it to the `env:` lists of `preflight`, `endpoint_info`, `model_card` and `run_benchmark` in `mcp/tools.yaml`.
 3. Check with `scripts/preflight.sh prod-vllm`. An HTTP 401/403 means the key reached the server but was refused.
 
 **Not supported yet:** other authentication schemes. These include a custom header such as Azure's `api-key:`, AWS SigV4 signing, and OAuth tokens that need refreshing. AIPerf itself supports `--header` and `--auth-type sigv4`, so these could be added as per-target options.
@@ -227,7 +227,7 @@ The wizard can add the filesystem MCP server (`benchfs`), pointed at your data f
 
 - The agent cannot run arbitrary commands through this server. It can only pick from names defined in `harness.yaml`, and every value is checked twice (the MCP rules, then the config).
 - API keys stay out of the config; only the variable *name* is stored. AIPerf receives the key as a command-line argument, though, so other users on the same machine could see it in the process list. Use a dedicated machine for keyed endpoints.
-- `sweep.sh` runs Claude Code headless with only the six aiperf tools allowed.
+- `sweep.sh` runs Claude Code headless with only the seven aiperf tools allowed.
 - Benchmarks put real load on the endpoint. Don't point this at shared production servers without agreement.
 
 **Cost and time**
@@ -252,6 +252,7 @@ The wizard can add the filesystem MCP server (`benchfs`), pointed at your data f
 |---|---|
 | Not sure what's wrong | Run `scripts/preflight.sh`. It checks the config, AIPerf, folders, each endpoint, API key, model and tokenizer, and prints the fix for anything that fails. |
 | Which models can I add? | Run `scripts/endpoint.sh`: every model the server offers, with size, context length and whether it's configured. |
+| What do we know about a model? | Run `scripts/card.sh <model>` for its model card: server facts, Hugging Face metadata and benchmark history. `scripts/card.sh --all --save` writes Markdown cards to `reports/model-cards/`. |
 | The agent doesn't show the aiperf tools | Claude Code: run `claude` *in this folder*, approve the server, check with `/mcp`. Other agents: check their MCP config ([agent setup](AGENTS-SETUP.md)). Paths must be absolute. |
 | `{"outcome":"rejected", ...}` | The value isn't in `harness.yaml`; the reason says which. Run `scripts/models.sh` to see what's allowed. |
 | `{"outcome":"busy"}` | Another benchmark is running. Wait, or check `scripts/status.sh`. A lock left by a crashed run is cleared automatically. |
