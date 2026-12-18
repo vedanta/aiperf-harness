@@ -1,0 +1,20 @@
+AIPerf harness
+Copyright 2026 The AIPerf harness contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+This repository contains no third-party source code. The setup wizard
+(quickstart.sh) downloads and installs the following separately licensed
+components, which remain under their own licenses:
+
+  AIPerf (NVIDIA)                       Apache License 2.0
+    https://github.com/ai-dynamo/aiperf
+  MCPShell (Alvaro Saurin)              MIT License
+    https://github.com/inercia/MCPShell
+  @modelcontextprotocol/server-filesystem (optional)   MIT License
+    https://github.com/modelcontextprotocol/servers
+  Ollama (optional)                     MIT License
+    https://github.com/ollama/ollama
+
+Hugging Face tokenizers and models downloaded during setup or benchmarking
+are subject to their own licenses and terms of use.

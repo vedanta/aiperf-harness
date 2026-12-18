@@ -1,0 +1,966 @@
+<meta name="dash-one-writer">
+<meta name="dash-form" content="dashboard">
+<style>
+.ap { display:flex; flex-direction:column; gap: var(--cds-gap-xl); font-family: var(--font-anthropic-sans); color: var(--color-fg); }
+.ap h1 { font-family: var(--font-anthropic-serif); font-weight:400; font-size: var(--cds-font-size-title); margin:0; display:flex; align-items:center; gap: var(--cds-gap-sm); }
+.ap h2 { font-size: var(--cds-font-size-heading); font-weight: var(--cds-font-weight-medium); margin:0; display:flex; align-items:center; gap: var(--cds-gap-sm); }
+.ap h3 { font-size: var(--cds-font-size-body); font-weight: var(--cds-font-weight-medium); margin:0; display:flex; align-items:center; gap: var(--cds-gap-xs); }
+.ap-ic { width:1.1em; height:1.1em; flex:none; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; vertical-align:-0.15em; }
+.ap h1 .ap-ic { width:0.9em; height:0.9em; color: var(--color-fg-muted); }
+.ap h2 .ap-ic { color: var(--color-fg-muted); }
+.ap-lede { margin: var(--cds-gap-sm) 0 0; max-width: 72ch; }
+.ap-muted, .ap-note, .ap-sub, .ap-label { color: var(--color-fg-muted); font-size: var(--cds-font-size-caption); }
+.ap-note { margin: var(--cds-gap-xs) 0 var(--cds-gap-md); max-width: 72ch; }
+.ap-chips { display:flex; flex-wrap:wrap; gap: var(--cds-gap-xs); margin: var(--cds-gap-md) 0 0; padding:0; list-style:none; }
+.ap-chip { display:inline-flex; align-items:center; gap:6px; padding: 2px var(--cds-pad-sm); border:1px solid var(--color-border-line); border-radius:999px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); background: var(--color-panel); }
+.ap-nav { display:flex; flex-wrap:wrap; gap: var(--cds-gap-md); margin: var(--cds-gap-md) 0 0; font-size: var(--cds-font-size-caption); }
+.ap-nav a { color: var(--color-fg-muted); text-decoration:none; border-bottom:1px solid var(--color-border-line); }
+.ap-nav a:hover, .ap-nav a:focus-visible { color: var(--color-fg); border-bottom-color: currentColor; }
+.ap-grid2 { display:grid; gap: var(--cds-gap-md); grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); }
+.ap-kpis { display:grid; gap: var(--cds-gap-sm); grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); margin: var(--cds-gap-md) 0; }
+.ap-card { background: var(--color-panel); border:1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-lg); min-width:0; }
+.ap-tile { border:1px solid var(--color-border-line); border-radius: var(--cds-radius); padding: var(--cds-pad-md); min-width:0; background: var(--color-bg); }
+.ap-label { display:flex; align-items:center; gap:6px; }
+.ap-big { font-family: var(--font-anthropic-serif); font-weight:400; font-size: var(--cds-font-size-title); font-variant-numeric: tabular-nums; margin: var(--cds-gap-xs) 0 2px; line-height:1.15; }
+.ap-big .ap-unit { font-family: var(--font-anthropic-sans); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-left:4px; }
+.ap-verdict { display:flex; flex-direction:column; gap: var(--cds-gap-xs); text-decoration:none; color:inherit; }
+.ap-verdict:hover, .ap-verdict:focus-visible { border-color: var(--color-fg-muted); }
+.ap-verdict .ap-go { margin-left:auto; color: var(--color-fg-muted); }
+.ap-swatch { display:inline-block; width:10px; height:10px; border-radius:2px; flex:none; }
+.ap-status { display:inline-flex; align-items:center; gap:4px; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); }
+.ap-ok { color: var(--color-ok); } .ap-bad { color: var(--color-bad); } .ap-warn { color: var(--color-warn); }
+.ap-modelhead { display:flex; flex-wrap:wrap; align-items:center; gap: var(--cds-gap-sm); justify-content:space-between; }
+.ap-chart { position:relative; min-height: 250px; }
+.ap-chart svg { display:block; width:100%; overflow:visible; }
+.ap-chart svg text { fill: var(--cds-text-secondary); font-size: var(--cds-font-size-caption); font-family: var(--font-anthropic-sans); }
+.ap-chart svg text.ap-endlabel { fill: var(--color-fg); }
+.ap-tip { position:absolute; pointer-events:none; background: var(--cds-surface-popover); border:1px solid var(--cds-border); box-shadow: var(--cds-shadow-popover); border-radius: var(--cds-radius); padding: var(--cds-pad-xs) var(--cds-pad-sm); font-size: var(--cds-font-size-caption); white-space:nowrap; font-variant-numeric: tabular-nums; z-index:2; }
+.ap-tip .ap-tip-k { color: var(--cds-text-secondary); }
+.ap-tablewrap { overflow-x:auto; }
+.ap table { border-collapse:collapse; width:100%; font-size: var(--cds-font-size-caption); font-variant-numeric: tabular-nums; }
+.ap th, .ap td { padding: var(--cds-pad-xs) var(--cds-pad-sm); border-bottom:1px solid var(--color-border-line); text-align:right; white-space:nowrap; }
+.ap th { color: var(--color-fg-muted); font-weight: var(--cds-font-weight-medium); }
+.ap th.l, .ap td.l { text-align:left; }
+.ap tr.ap-best td { background: color-mix(in srgb, var(--color-ok) 8%, transparent); }
+.ap-barcell { display:flex; align-items:center; justify-content:flex-end; gap:6px; }
+.ap-bar { height:6px; border-radius:3px; min-width:2px; }
+.ap-runid { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--color-fg-muted); }
+.ap-params { display:grid; grid-template-columns: max-content 1fr; gap: var(--cds-gap-xs) var(--cds-gap-md); margin: 0; font-size: var(--cds-font-size-caption); }
+.ap-params dt { color: var(--color-fg-muted); display:flex; align-items:center; gap:6px; }
+.ap-params dd { margin:0; }
+.ap-matrix th:first-child, .ap-matrix td:first-child { text-align:left; }
+.ap-matrix td { text-align:center; } .ap-matrix th { text-align:center; }
+.ap-matrix .ap-status { justify-content:center; }
+.ap-skip { color: var(--color-fg-muted); }
+.ap-count { font-family: var(--font-anthropic-serif); font-size: var(--cds-font-size-heading); font-variant-numeric: tabular-nums; }
+.ap-foot { font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); }
+.ap-foot summary { cursor:pointer; display:inline-flex; align-items:center; gap:6px; }
+.ap-foot ul { margin: var(--cds-gap-xs) 0 0; padding-left: 1.2em; }
+.ap-overview { display:grid; gap: var(--cds-gap-sm); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.ap-range { color: var(--color-fg-muted); }
+.ap-pill { display:inline-flex; align-items:center; gap:4px; padding:1px 8px; border-radius:999px; font-size: var(--cds-font-size-caption); font-weight: var(--cds-font-weight-medium); border:1px solid currentColor; }
+.ap-runs summary { cursor:pointer; display:inline-flex; align-items:center; gap:6px; font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin-top: var(--cds-gap-md); }
+.ap-runs[open] summary { margin-bottom: var(--cds-gap-sm); }
+.ap-legend { display:flex; flex-wrap:wrap; gap: var(--cds-gap-md); font-size: var(--cds-font-size-caption); color: var(--color-fg-muted); margin: 0 0 var(--cds-gap-sm); }
+.ap-legend span { display:inline-flex; align-items:center; gap:6px; }
+.ap-key-dot { width:7px; height:7px; border-radius:50%; background: var(--color-fg-muted); opacity:.55; display:inline-block; }
+.ap-key-line { width:16px; height:2px; background: var(--color-fg-muted); display:inline-block; }
+.ap-key-range { width:2px; height:12px; background: var(--color-fg-muted); opacity:.5; display:inline-block; }
+.ap-section-title { display:flex; align-items:center; gap: var(--cds-gap-sm); margin: 0 0 var(--cds-gap-sm); }
+/* readability pass */
+.ap { font-size: var(--cds-font-size-body); line-height: 1.55; gap: calc(var(--cds-gap-xl) * 1.25); }
+.ap h1 { font-size: calc(var(--cds-font-size-title) * 1.3); line-height: 1.2; letter-spacing: -0.015em; }
+.ap h2 { font-size: var(--cds-font-size-heading); line-height: 1.3; letter-spacing: -0.005em; }
+.ap h3 { line-height: 1.35; }
+.ap-lede { font-size: calc(var(--cds-font-size-body) * 1.15); line-height: 1.6; max-width: 66ch; }
+.ap-note { font-size: var(--cds-font-size-body); line-height: 1.55; max-width: 68ch; }
+.ap-sub { font-size: var(--cds-font-size-caption); line-height: 1.45; }
+.ap-label { text-transform: uppercase; letter-spacing: 0.06em; font-weight: var(--cds-font-weight-medium); }
+.ap-big { font-size: calc(var(--cds-font-size-title) * 1.2); margin: var(--cds-gap-sm) 0 var(--cds-gap-xs); letter-spacing: -0.01em; }
+.ap-chip { padding: 4px 12px; }
+.ap-card { padding: calc(var(--cds-pad-lg) * 1.15); }
+.ap-tile { padding: var(--cds-pad-md) var(--cds-pad-lg); }
+.ap table { font-size: var(--cds-font-size-body); }
+.ap th { font-size: var(--cds-font-size-caption); text-transform: uppercase; letter-spacing: 0.05em; vertical-align: bottom; }
+.ap th, .ap td { padding: 10px 14px; }
+.ap tbody tr:hover td { background: color-mix(in srgb, var(--color-fg) 4%, transparent); }
+.ap-runid { font-size: var(--cds-font-size-caption); }
+.ap-params { font-size: var(--cds-font-size-body); gap: var(--cds-gap-sm) var(--cds-gap-lg); }
+.ap-chart svg text.ap-endlabel { font-weight: var(--cds-font-weight-medium); }
+.ap-group { display:flex; flex-direction:column; gap: var(--cds-gap-md); }
+.ap-group > h2.ap-grouphead { font-size: var(--cds-font-size-heading); padding-bottom: var(--cds-gap-xs); border-bottom: 1px solid var(--color-border-line); }
+.ap-kpis { grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+.ap-overview { grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); }
+.ap-foot { font-size: var(--cds-font-size-body); }
+.ap-foot li { margin-bottom: var(--cds-gap-xs); }
+</style>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="apic-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/></symbol>
+  <symbol id="apic-server" viewBox="0 0 24 24"><rect width="20" height="8" x="2" y="2" rx="2"/><rect width="20" height="8" x="2" y="14" rx="2"/><path d="M6 6h.01M6 18h.01"/></symbol>
+  <symbol id="apic-box" viewBox="0 0 24 24"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5M12 22V12"/></symbol>
+  <symbol id="apic-list" viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></symbol>
+  <symbol id="apic-cal" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="apic-cpu" viewBox="0 0 24 24"><rect width="16" height="16" x="4" y="4" rx="2"/><rect width="6" height="6" x="9" y="9" rx="1"/><path d="M15 2v2M15 20v2M2 15h2M2 9h2M20 15h2M20 9h2M9 2v2M9 20v2"/></symbol>
+  <symbol id="apic-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/></symbol>
+  <symbol id="apic-up" viewBox="0 0 24 24"><path d="m22 7-8.5 8.5-5-5L2 17"/><path d="M16 7h6v6"/></symbol>
+  <symbol id="apic-timer" viewBox="0 0 24 24"><path d="M10 2h4M12 14l3-3"/><circle cx="12" cy="14" r="8"/></symbol>
+  <symbol id="apic-activity" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></symbol>
+  <symbol id="apic-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="apic-x" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/></symbol>
+  <symbol id="apic-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="apic-chart" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="m19 9-5 5-4-4-3 3"/></symbol>
+  <symbol id="apic-table" viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M12 3v18"/></symbol>
+  <symbol id="apic-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="apic-flask" viewBox="0 0 24 24"><path d="M10 2v7.53a2 2 0 0 1-.21.9L4.72 20.55A1 1 0 0 0 5.6 22h12.8a1 1 0 0 0 .88-1.45l-5.07-10.12a2 2 0 0 1-.21-.9V2M8.5 2h7M7 16h10"/></symbol>
+  <symbol id="apic-skip" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M8 12h8"/></symbol>
+  <symbol id="apic-scale" viewBox="0 0 24 24"><path d="m16 16 3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1ZM2 16l3-8 3 8c-.87.65-1.92 1-3 1s-2.13-.35-3-1Z"/><path d="M7 21h10M12 3v18M3 7h2c2 0 5-1 7-2 2 1 5 2 7 2h2"/></symbol>
+  <symbol id="apic-trophy" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6M18 9h1.5a2.5 2.5 0 0 0 0-5H18M4 22h16M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></symbol>
+  <symbol id="apic-spread" viewBox="0 0 24 24"><path d="M21 6H3M17 12H7M19 18H5"/></symbol>
+  <symbol id="apic-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="apic-hourglass" viewBox="0 0 24 24"><path d="M5 22h14M5 2h14M17 22v-4.17a2 2 0 0 0-.59-1.42L12 12l-4.41 4.41A2 2 0 0 0 7 17.83V22M7 2v4.17a2 2 0 0 0 .59 1.42L12 12l4.41-4.41A2 2 0 0 0 17 6.17V2"/></symbol>
+  <symbol id="apic-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></symbol>
+  <symbol id="apic-arrow" viewBox="0 0 24 24"><path d="M12 5v14M19 12l-7 7-7-7"/></symbol>
+  <symbol id="apic-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="apic-send" viewBox="0 0 24 24"><path d="m22 2-7 20-4-9-9-4Z"/><path d="M22 2 11 13"/></symbol>
+  <symbol id="apic-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/></symbol>
+  <symbol id="apic-star" viewBox="0 0 24 24"><path d="M11.5 2.3a.5.5 0 0 1 1 0l2.3 4.7a2 2 0 0 0 1.5 1.1l5.2.8a.5.5 0 0 1 .3.9l-3.8 3.7a2 2 0 0 0-.6 1.8l.9 5.2a.5.5 0 0 1-.8.5l-4.6-2.5a2 2 0 0 0-1.9 0l-4.6 2.5a.5.5 0 0 1-.8-.5l.9-5.2a2 2 0 0 0-.6-1.8L1.9 9.8a.5.5 0 0 1 .3-.9l5.2-.8A2 2 0 0 0 8.9 7z"/></symbol>
+</svg>
+
+<div class="ap">
+  <header id="title">
+    <h1><svg class="ap-ic"><use href="#apic-gauge"/></svg>AIPerf benchmarks: qwen2.5:0.5b vs llama3:latest</h1>
+    <p class="ap-lede">Throughput levels off at about <b data-draw="peak" data-model="qwen2.5:0.5b" data-source="best" data-field="peak_tps_median" data-where="model=qwen2.5:0.5b">—</b> output tokens/s for qwen2.5:0.5b and <b data-draw="peak" data-model="llama3:latest" data-source="best" data-field="peak_tps_median" data-where="model=llama3:latest">—</b> for llama3:latest. Past that, more concurrent requests only add queueing to time to first token, so the <span data-draw="limit">—</span> ms limit is met only at low concurrency.</p>
+    <ul class="ap-chips" aria-label="Run context">
+      <li class="ap-chip"><svg class="ap-ic"><use href="#apic-server"/></svg>Local Ollama 0.12.9 · 16 GB Apple Silicon Mac</li>
+      <li class="ap-chip"><svg class="ap-ic"><use href="#apic-box"/></svg>AIPerf 0.15.0</li>
+      <li class="ap-chip"><svg class="ap-ic"><use href="#apic-list"/></svg>Smoke profile · 20 streaming requests · ~128 in / 64 out tokens</li>
+      <li class="ap-chip"><svg class="ap-ic"><use href="#apic-cal"/></svg>18 Dec 2026 · 2 sweeps + harness tests</li>
+    </ul>
+    <nav class="ap-nav" aria-label="Sections">
+      <a href="#tests">Test cases</a>
+      <a href="#compare">Comparison</a>
+      <a href="#model-qwen">qwen2.5:0.5b</a>
+      <a href="#model-llama3">llama3:latest</a>
+      <a href="#limits">Definitions and limitations</a>
+    </nav>
+  </header>
+
+  <section class="ap-overview" id="overview" aria-label="Totals" data-embeddable>
+    <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-repeat"/></svg>Runs</div><div class="ap-big"><span data-draw="cov" data-source="coverage" data-field="runs" data-where="scope=all">—</span></div></div>
+    <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-send"/></svg>Requests measured</div><div class="ap-big"><span data-draw="cov" data-source="coverage" data-field="requests" data-where="scope=all">—</span></div></div>
+    <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-shield"/></svg>Runs with errors</div><div class="ap-big"><span data-draw="cov" data-source="coverage" data-field="error_runs" data-where="scope=all">—</span></div></div>
+    <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-check"/></svg>Runs under the TTFT limit</div><div class="ap-big"><span data-draw="cov" data-source="coverage" data-field="passing_runs" data-where="scope=all">—</span></div></div>
+  </section>
+
+  <section class="ap-overview" id="highlights" aria-label="Highlights" data-embeddable>
+    <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-scale"/></svg>Speed gap at c=1</div><div class="ap-big dash-skeleton" data-draw="hl" data-field="speed_gap_x"></div><div class="ap-sub" data-draw="hl-sub" data-field="speed_gap_x">—</div></div>
+    <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-trophy"/></svg>Best median throughput</div><div class="ap-big dash-skeleton" data-draw="hl" data-field="best_tps_median"></div><div class="ap-sub" data-draw="hl-sub" data-field="best_tps_median">—</div></div>
+    <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-spread"/></svg>Run-to-run spread</div><div class="ap-big dash-skeleton" data-draw="hl" data-field="median_ttft_spread_pct"></div><div class="ap-sub" data-draw="hl-sub" data-field="median_ttft_spread_pct">—</div></div>
+    <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-clock"/></svg>Total test time</div><div class="ap-big dash-skeleton" data-draw="hl" data-field="total_minutes"></div><div class="ap-sub" data-draw="hl-sub" data-field="total_minutes">—</div></div>
+  </section>
+
+  <section class="ap-grid2" aria-label="Verdict per model">
+    <a class="ap-card ap-verdict" href="#model-qwen" id="verdict-qwen" data-embeddable>
+      <h3><span class="ap-swatch" data-draw="swatch" data-model="qwen2.5:0.5b"></span>qwen2.5:0.5b<svg class="ap-ic ap-go"><use href="#apic-arrow"/></svg></h3>
+      <div class="ap-status" data-draw="verdict" data-model="qwen2.5:0.5b">—</div>
+      <div class="ap-sub" data-draw="verdict-sub" data-model="qwen2.5:0.5b">—</div>
+    </a>
+    <a class="ap-card ap-verdict" href="#model-llama3" id="verdict-llama3" data-embeddable>
+      <h3><span class="ap-swatch" data-draw="swatch" data-model="llama3:latest"></span>llama3:latest<svg class="ap-ic ap-go"><use href="#apic-arrow"/></svg></h3>
+      <div class="ap-status" data-draw="verdict" data-model="llama3:latest">—</div>
+      <div class="ap-sub" data-draw="verdict-sub" data-model="llama3:latest">—</div>
+    </a>
+  </section>
+
+  <section class="ap-card" id="tests" data-embeddable>
+    <h2><svg class="ap-ic"><use href="#apic-flask"/></svg>Test cases run</h2>
+    <p class="ap-note">Each model is swept through each concurrency level in order, one run at a time. Two full sweeps ran, plus four runs while the harness was being tested, all with the same workload.</p>
+    <div class="ap-grid2">
+      <dl class="ap-params" aria-label="Test parameters">
+        <dt><svg class="ap-ic"><use href="#apic-server"/></svg>Endpoint</dt><dd>OpenAI-compatible chat completions, streaming, at localhost:11434</dd>
+        <dt><svg class="ap-ic"><use href="#apic-list"/></svg>Requests</dt><dd>20 measured per run, after 2 warmup requests that are not measured</dd>
+        <dt><svg class="ap-ic"><use href="#apic-box"/></svg>Input</dt><dd>Synthetic prompts of about 128 tokens</dd>
+        <dt><svg class="ap-ic"><use href="#apic-box"/></svg>Output</dt><dd>Capped at 64 tokens per response (max_tokens)</dd>
+        <dt><svg class="ap-ic"><use href="#apic-up"/></svg>Concurrency</dt><dd>1, 2, 4 and 8 simultaneous requests</dd>
+        <dt><svg class="ap-ic"><use href="#apic-check"/></svg>Pass rule</dt><dd>0% errors and TTFT p95 under <span data-draw="limit">—</span> ms</dd>
+        <dt><svg class="ap-ic"><use href="#apic-alert"/></svg>Stop rule</dt><dd>A model's sweep stops after a failed run, any errors, or TTFT p95 over 5 s</dd>
+        <dt><svg class="ap-ic"><use href="#apic-cpu"/></svg>Tokenizers</dt><dd>Qwen/Qwen2.5-0.5B-Instruct · NousResearch/Meta-Llama-3-8B-Instruct</dd>
+      </dl>
+      <div>
+        <div class="ap-tablewrap" data-source="points">
+          <table class="ap-matrix" aria-label="Runs under the TTFT limit, by model and concurrency">
+            <thead><tr><th>Model</th><th>c=1</th><th>c=2</th><th>c=4</th><th>c=8</th></tr></thead>
+            <tbody data-draw="matrix"></tbody>
+          </table>
+        </div>
+        <p class="ap-note">Each cell counts runs under the limit out of runs made at that setting.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="compare" class="ap-group" aria-label="Comparison charts">
+    <h2 class="ap-grouphead">Throughput and latency</h2>
+    <div class="ap-grid2">
+      <div class="ap-card" id="chart-throughput" data-embeddable>
+        <h2><svg class="ap-ic"><use href="#apic-up"/></svg>Output tokens per second</h2>
+        <p class="ap-note">Total generated tokens per second across all concurrent requests. Higher is better.</p>
+        <div class="ap-legend" aria-hidden="true"><span><i class="ap-key-dot"></i>One run</span><span><i class="ap-key-line"></i>Median</span><span><i class="ap-key-range"></i>Range</span></div>
+        <div class="ap-chart" data-draw="chart-tps" data-source="points sweep" data-field="tps_median"></div>
+      </div>
+      <div class="ap-card" id="chart-ttft" data-embeddable>
+        <h2><svg class="ap-ic"><use href="#apic-timer"/></svg>Time to first token, p95</h2>
+        <p class="ap-note">95th-percentile wait for the first token, log scale. The shaded area is under the <span data-draw="limit">—</span> ms limit.</p>
+        <div class="ap-legend" aria-hidden="true"><span><i class="ap-key-dot"></i>One run</span><span><i class="ap-key-line"></i>Median</span><span><i class="ap-key-range"></i>Range</span></div>
+        <div class="ap-chart" data-draw="chart-ttft" data-source="points sweep" data-field="ttft_p95_median"></div>
+      </div>
+      <div class="ap-card" id="chart-itl" data-embeddable>
+        <h2><svg class="ap-ic"><use href="#apic-activity"/></svg>Gap between streamed tokens, p95</h2>
+        <p class="ap-note">Inter-token latency (ITL): how smoothly text streams once it starts. Lower is better.</p>
+        <div class="ap-legend" aria-hidden="true"><span><i class="ap-key-dot"></i>One run</span><span><i class="ap-key-line"></i>Median</span><span><i class="ap-key-range"></i>Range</span></div>
+        <div class="ap-chart" data-draw="chart-itl" data-source="points sweep" data-field="itl_p95_median"></div>
+      </div>
+      <div class="ap-card" id="chart-latency" data-embeddable>
+        <h2><svg class="ap-ic"><use href="#apic-hourglass"/></svg>Full request time, p95</h2>
+        <p class="ap-note">95th-percentile time from sending a request to its last token, log scale. Lower is better.</p>
+        <div class="ap-legend" aria-hidden="true"><span><i class="ap-key-dot"></i>One run</span><span><i class="ap-key-line"></i>Median</span><span><i class="ap-key-range"></i>Range</span></div>
+        <div class="ap-chart" data-draw="chart-latency" data-source="points sweep" data-field="latency_p95_median"></div>
+      </div>
+    </div>
+    <h2 class="ap-grouphead">Trade-offs and repeatability</h2>
+    <div class="ap-grid2">
+      <div class="ap-card" id="chart-tradeoff" data-embeddable>
+        <h2><svg class="ap-ic"><use href="#apic-target"/></svg>Throughput vs time to first token</h2>
+        <p class="ap-note">Each line steps through concurrency 1, 2, 4, 8. The usable region is left of the <span data-draw="limit">—</span> ms line; the best setting is the highest point there.</p>
+        
+        <div class="ap-chart" data-draw="chart-tradeoff" data-source="points sweep" data-field="tps_median"></div>
+      </div>
+      <div class="ap-card" id="chart-spread" data-embeddable>
+        <h2><svg class="ap-ic"><use href="#apic-spread"/></svg>Run-to-run spread of TTFT p95</h2>
+        <p class="ap-note">How far repeated runs at the same setting disagreed: (max − min) ÷ median. Settings with one run are left out.</p>
+        
+        <div class="ap-chart" data-draw="chart-spread" data-source="points" data-field="ttft_spread_pct"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="ap-card" id="model-qwen" data-embeddable>
+    <div class="ap-modelhead">
+      <h2><svg class="ap-ic"><use href="#apic-cpu"/></svg>qwen2.5:0.5b<span class="ap-swatch" data-draw="swatch" data-model="qwen2.5:0.5b"></span></h2>
+      <div class="ap-status" data-draw="verdict" data-model="qwen2.5:0.5b">—</div>
+    </div>
+    <p class="ap-note">Qwen 2.5, 0.5B parameters. Figures are medians across repeated runs at each concurrency.</p>
+    <div class="ap-kpis">
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-star"/></svg>Recommended setting</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="qwen2.5:0.5b" data-kpi="rec"></div><div class="ap-sub" data-draw="kpi-sub" data-model="qwen2.5:0.5b" data-kpi="rec">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-up"/></svg>Peak throughput</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="qwen2.5:0.5b" data-kpi="peak"></div><div class="ap-sub" data-draw="kpi-sub" data-model="qwen2.5:0.5b" data-kpi="peak">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-timer"/></svg>Fastest TTFT p95</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="qwen2.5:0.5b" data-kpi="ttft"></div><div class="ap-sub" data-draw="kpi-sub" data-model="qwen2.5:0.5b" data-kpi="ttft">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-activity"/></svg>Per-stream speed</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="qwen2.5:0.5b" data-kpi="itl"></div><div class="ap-sub" data-draw="kpi-sub" data-model="qwen2.5:0.5b" data-kpi="itl">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-up"/></svg>Gain from concurrency</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="qwen2.5:0.5b" data-kpi="gain"></div><div class="ap-sub" data-draw="kpi-sub" data-model="qwen2.5:0.5b" data-kpi="gain">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-hourglass"/></svg>Queueing cost</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="qwen2.5:0.5b" data-kpi="queue"></div><div class="ap-sub" data-draw="kpi-sub" data-model="qwen2.5:0.5b" data-kpi="queue">—</div></div>
+    </div>
+    <h3 class="ap-section-title"><svg class="ap-ic"><use href="#apic-table"/></svg>By concurrency</h3>
+    <div class="ap-tablewrap">
+      <table data-source="points" data-row-key="key">
+        <thead><tr>
+          <th data-field="concurrency">Concurrency</th>
+          <th data-field="runs">Runs</th>
+          <th class="l">Passed</th>
+          <th data-field="ttft_p95_median">TTFT p95 median (ms)</th>
+          <th>Range (ms)</th>
+          <th data-field="tps_median">Output tok/s median</th>
+          <th>Range</th>
+          <th data-field="itl_p95_median">ITL p95 median (ms)</th>
+        </tr></thead>
+        <tbody data-draw="points" data-model="qwen2.5:0.5b"></tbody>
+      </table>
+    </div>
+    <p class="ap-note" data-draw="stopnote" data-model="qwen2.5:0.5b"></p>
+    <details class="ap-runs">
+      <summary><svg class="ap-ic"><use href="#apic-list"/></svg>Individual runs</summary>
+      <div class="ap-tablewrap">
+        <table data-source="sweep" data-row-key="run_id">
+          <thead><tr>
+            <th class="l" data-field="group_label">Batch</th>
+            <th data-field="concurrency">Concurrency</th>
+            <th data-field="error_rate_pct">Errors %</th>
+            <th data-field="ttft_p50_ms">TTFT p50 (ms)</th>
+            <th data-field="ttft_p95_ms">TTFT p95 (ms)</th>
+            <th data-field="itl_p95_ms">ITL p95 (ms)</th>
+            <th data-field="output_tokens_per_sec">Output tok/s</th>
+            <th class="l" data-source="decision" data-field="decision">Result</th>
+            <th class="l" data-field="run_id">Run ID</th>
+          </tr></thead>
+          <tbody data-draw="rows" data-model="qwen2.5:0.5b"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <section class="ap-card" id="model-llama3" data-embeddable>
+    <div class="ap-modelhead">
+      <h2><svg class="ap-ic"><use href="#apic-cpu"/></svg>llama3:latest<span class="ap-swatch" data-draw="swatch" data-model="llama3:latest"></span></h2>
+      <div class="ap-status" data-draw="verdict" data-model="llama3:latest">—</div>
+    </div>
+    <p class="ap-note">Llama 3, 8B parameters, 4-bit quantized (Q4_0). Figures are medians across repeated runs at each concurrency.</p>
+    <div class="ap-kpis">
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-star"/></svg>Recommended setting</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="llama3:latest" data-kpi="rec"></div><div class="ap-sub" data-draw="kpi-sub" data-model="llama3:latest" data-kpi="rec">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-up"/></svg>Peak throughput</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="llama3:latest" data-kpi="peak"></div><div class="ap-sub" data-draw="kpi-sub" data-model="llama3:latest" data-kpi="peak">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-timer"/></svg>Fastest TTFT p95</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="llama3:latest" data-kpi="ttft"></div><div class="ap-sub" data-draw="kpi-sub" data-model="llama3:latest" data-kpi="ttft">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-activity"/></svg>Per-stream speed</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="llama3:latest" data-kpi="itl"></div><div class="ap-sub" data-draw="kpi-sub" data-model="llama3:latest" data-kpi="itl">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-up"/></svg>Gain from concurrency</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="llama3:latest" data-kpi="gain"></div><div class="ap-sub" data-draw="kpi-sub" data-model="llama3:latest" data-kpi="gain">—</div></div>
+      <div class="ap-tile"><div class="ap-label"><svg class="ap-ic"><use href="#apic-hourglass"/></svg>Queueing cost</div><div class="ap-big dash-skeleton" data-draw="kpi" data-model="llama3:latest" data-kpi="queue"></div><div class="ap-sub" data-draw="kpi-sub" data-model="llama3:latest" data-kpi="queue">—</div></div>
+    </div>
+    <h3 class="ap-section-title"><svg class="ap-ic"><use href="#apic-table"/></svg>By concurrency</h3>
+    <div class="ap-tablewrap">
+      <table data-source="points" data-row-key="key">
+        <thead><tr>
+          <th data-field="concurrency">Concurrency</th>
+          <th data-field="runs">Runs</th>
+          <th class="l">Passed</th>
+          <th data-field="ttft_p95_median">TTFT p95 median (ms)</th>
+          <th>Range (ms)</th>
+          <th data-field="tps_median">Output tok/s median</th>
+          <th>Range</th>
+          <th data-field="itl_p95_median">ITL p95 median (ms)</th>
+        </tr></thead>
+        <tbody data-draw="points" data-model="llama3:latest"></tbody>
+      </table>
+    </div>
+    <p class="ap-note" data-draw="stopnote" data-model="llama3:latest"></p>
+    <details class="ap-runs">
+      <summary><svg class="ap-ic"><use href="#apic-list"/></svg>Individual runs</summary>
+      <div class="ap-tablewrap">
+        <table data-source="sweep" data-row-key="run_id">
+          <thead><tr>
+            <th class="l" data-field="group_label">Batch</th>
+            <th data-field="concurrency">Concurrency</th>
+            <th data-field="error_rate_pct">Errors %</th>
+            <th data-field="ttft_p50_ms">TTFT p50 (ms)</th>
+            <th data-field="ttft_p95_ms">TTFT p95 (ms)</th>
+            <th data-field="itl_p95_ms">ITL p95 (ms)</th>
+            <th data-field="output_tokens_per_sec">Output tok/s</th>
+            <th class="l" data-source="decision" data-field="decision">Result</th>
+            <th class="l" data-field="run_id">Run ID</th>
+          </tr></thead>
+          <tbody data-draw="rows" data-model="llama3:latest"></tbody>
+        </table>
+      </div>
+    </details>
+  </section>
+
+  <details class="ap-foot" id="limits">
+    <summary><svg class="ap-ic"><use href="#apic-info"/></svg>Definitions and limitations</summary>
+    <ul>
+      <li>TTFT (time to first token): wait from sending a request to receiving its first token. ITL (inter-token latency): the gap between streamed tokens. Per-stream speed is 1000 ÷ the lowest median ITL p95. Gain from concurrency compares median throughput at the peak setting with concurrency 1. Queueing cost is median TTFT p95 at the peak setting ÷ at concurrency 1.</li>
+      <li>A run passes when it completed with 0% errors and TTFT p95 under the limit. The recommended setting is the concurrency with the highest median throughput where every run passed.</li>
+      <li>Each run is only 20 requests, and each setting has 2 or 3 runs, so ranges are wide where requests queue. Treat medians as indicative, not as confidence intervals.</li>
+      <li>The sweep stops a model once TTFT p95 passes 5 s.</li>
+      <li>One earlier manual run is left out: it ran before output length was capped, so its responses were about 4.6× too long.</li>
+      <li>All measurements are taken at the client, with no server, CPU or GPU utilization. One local Ollama server on one Mac; Ollama's scheduling of parallel requests shapes the curves.</li>
+    </ul>
+  </details>
+</div>
+<script>
+window.AP = {
+  LIMIT_MS: 500,
+  PLANNED: [1, 2, 4, 8],
+  models: (rows) => [...new Set(rows.map((r) => r.model))],
+  color: (rows, model) => dash.colors[Math.max(0, AP.models(rows).indexOf(model)) % dash.colors.length],
+  fmt1: d3.format(',.1f'),
+  fmt0: d3.format(',.0f'),
+  icon: (name, cls) => {
+    const ns = 'http://www.w3.org/2000/svg';
+    const s = document.createElementNS(ns, 'svg');
+    s.setAttribute('class', 'ap-ic' + (cls ? ' ' + cls : ''));
+    s.setAttribute('aria-hidden', 'true');
+    const u = document.createElementNS(ns, 'use');
+    u.setAttribute('href', '#apic-' + name);
+    s.append(u);
+    return s;
+  },
+  mark: (source, field, where, text) => {
+    const s = document.createElement('span');
+    s.setAttribute('data-source', source);
+    s.setAttribute('data-field', field);
+    if (where) s.setAttribute('data-where', where);
+    s.textContent = text;
+    return s;
+  },
+  bestRow: (model) => {
+    const b = dash.data('best');
+    return { status: b.status, row: b.status === 'ok' && b.data ? b.data.find((r) => r.model === model) : null };
+  },
+  passTone: (p) => (p.passes === p.runs && p.runs > 0 ? ['check', 'ap-ok'] : p.passes > 0 ? ['alert', 'ap-warn'] : ['x', 'ap-bad']),
+  DECISION: {
+    'Pass': ['check', 'ap-ok'],
+    'TTFT over limit': ['x', 'ap-bad'],
+    'Has errors': ['alert', 'ap-bad'],
+    'Incomplete': ['alert', 'ap-warn'],
+  },
+};
+
+dash.calc('points', {
+  title: 'Results per model and concurrency',
+  description: 'Completed runs grouped by model and concurrency: run count, runs passing (0% errors and TTFT p95 under 500 ms), median, minimum and maximum of TTFT p95, output tokens/s, ITL p95 and request latency p95, and TTFT p95 spread ((max − min) ÷ median).',
+  inputs: ['sweep'],
+  fn: (runs) => {
+    const LIMIT_MS = 500;
+    const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+    const pass = (r) => r.error_rate_pct === 0 && r.ttft_p95_ms != null && r.ttft_p95_ms < LIMIT_MS;
+    const out = [];
+    for (const model of [...new Set(runs.map((r) => r.model))]) {
+      const done = runs.filter((r) => r.model === model && r.outcome === 'completed');
+      for (const c of [...new Set(done.map((r) => r.concurrency))].sort((a, b) => a - b)) {
+        const rs = done.filter((r) => r.concurrency === c);
+        const vals = (f) => rs.map((r) => r[f]).filter((v) => v != null);
+        const t = vals('ttft_p95_ms'), p = vals('output_tokens_per_sec'), i = vals('itl_p95_ms'), l = vals('request_latency_p95_ms');
+        const lo = (a) => (a.length ? Math.min(...a) : null), hi = (a) => (a.length ? Math.max(...a) : null);
+        out.push({
+          key: model + ' @ ' + c, model, concurrency: c, runs: rs.length, passes: rs.filter(pass).length,
+          ttft_p95_median: median(t), ttft_p95_min: t.length ? Math.min(...t) : null, ttft_p95_max: t.length ? Math.max(...t) : null,
+          tps_median: median(p), tps_min: p.length ? Math.min(...p) : null, tps_max: p.length ? Math.max(...p) : null,
+          itl_p95_median: median(i), itl_p95_min: lo(i), itl_p95_max: hi(i),
+          latency_p95_median: median(l), latency_p95_min: lo(l), latency_p95_max: hi(l),
+          ttft_spread_pct: t.length > 1 ? (hi(t) - lo(t)) / median(t) * 100 : null,
+        });
+      }
+    }
+    return out;
+  },
+});
+
+dash.calc('best', {
+  title: 'Headline figures per model',
+  description: 'Per model, from the per-concurrency medians: the recommended setting (highest median output tokens/s where every run passed), peak median throughput, fastest median TTFT p95, per-stream speed (1000 ÷ lowest median ITL p95), throughput gain from concurrency 1 to the peak, and TTFT p95 at the peak ÷ at concurrency 1.',
+  inputs: ['points'],
+  fn: (points) => {
+    const top = (arr, f) => [...arr].sort((a, b) => f(b) - f(a))[0];
+    return [...new Set(points.map((p) => p.model))].map((model) => {
+      const ps = points.filter((p) => p.model === model);
+      const rec = top(ps.filter((p) => p.runs > 0 && p.passes === p.runs), (p) => p.tps_median);
+      const peak = top(ps, (p) => p.tps_median);
+      const fast = top(ps.filter((p) => p.ttft_p95_median != null), (p) => -p.ttft_p95_median);
+      const smooth = top(ps.filter((p) => p.itl_p95_median != null), (p) => -p.itl_p95_median);
+      const c1 = ps.find((p) => p.concurrency === 1);
+      return {
+        model,
+        runs: ps.reduce((s, p) => s + p.runs, 0),
+        passing_runs: ps.reduce((s, p) => s + p.passes, 0),
+        max_concurrency: ps.length ? Math.max(...ps.map((p) => p.concurrency)) : null,
+        rec_concurrency: rec ? rec.concurrency : null,
+        rec_tps_median: rec ? rec.tps_median : null,
+        rec_ttft_median: rec ? rec.ttft_p95_median : null,
+        rec_runs: rec ? rec.runs : null,
+        peak_tps_median: peak ? peak.tps_median : null,
+        peak_concurrency: peak ? peak.concurrency : null,
+        lowest_ttft_median: fast ? fast.ttft_p95_median : null,
+        lowest_ttft_concurrency: fast ? fast.concurrency : null,
+        lowest_itl_median: smooth ? smooth.itl_p95_median : null,
+        lowest_itl_concurrency: smooth ? smooth.concurrency : null,
+        per_stream_tps: smooth ? 1000 / smooth.itl_p95_median : null,
+        scaling_gain_pct: peak && c1 && c1.tps_median ? (peak.tps_median / c1.tps_median - 1) * 100 : null,
+        queue_cost_x: peak && c1 && c1.ttft_p95_median ? peak.ttft_p95_median / c1.ttft_p95_median : null,
+      };
+    });
+  },
+});
+
+dash.calc('decision', {
+  title: 'Result per run',
+  description: 'Pass when the run completed with 0% errors and TTFT p95 under 500 ms.',
+  inputs: ['sweep'],
+  fn: (runs) => {
+    const LIMIT_MS = 500;
+    return runs.map((r) => ({
+      run_id: r.run_id,
+      decision: r.outcome !== 'completed' ? 'Incomplete'
+        : r.error_rate_pct !== 0 ? 'Has errors'
+        : !(r.ttft_p95_ms < LIMIT_MS) ? 'TTFT over limit' : 'Pass',
+    }));
+  },
+});
+
+dash.calc('coverage', {
+  title: 'Totals',
+  description: 'Runs saved, requests measured across them, runs with any errors, and runs passing (0% errors and TTFT p95 under 500 ms).',
+  inputs: ['sweep'],
+  fn: (runs) => {
+    const LIMIT_MS = 500;
+    return [{
+      scope: 'all',
+      runs: runs.length,
+      requests: runs.reduce((s, r) => s + (r.requests || 0), 0),
+      error_runs: runs.filter((r) => r.error_rate_pct !== 0).length,
+      passing_runs: runs.filter((r) => r.outcome === 'completed' && r.error_rate_pct === 0 && r.ttft_p95_ms != null && r.ttft_p95_ms < LIMIT_MS).length,
+    }];
+  },
+});
+
+dash.calc('highlights', {
+  title: 'Highlights',
+  description: 'Speed gap: fastest ÷ slowest model median output tokens/s at concurrency 1. Best median throughput across all settings. Run-to-run spread: median of TTFT p95 spread over settings with 2+ runs. Total test time: sum of measured benchmark durations.',
+  inputs: ['points', 'sweep'],
+  fn: (points, runs) => {
+    const median = (a) => { const s = [...a].sort((x, y) => x - y), n = s.length; return n ? (n % 2 ? s[(n - 1) / 2] : (s[n / 2 - 1] + s[n / 2]) / 2) : null; };
+    const c1 = points.filter((p) => p.concurrency === 1 && p.tps_median != null).sort((a, b) => b.tps_median - a.tps_median);
+    const best = [...points].filter((p) => p.tps_median != null).sort((a, b) => b.tps_median - a.tps_median)[0];
+    const spreads = points.map((p) => p.ttft_spread_pct).filter((v) => v != null);
+    return [{
+      scope: 'all',
+      speed_gap_x: c1.length > 1 ? c1[0].tps_median / c1[c1.length - 1].tps_median : null,
+      fastest_model: c1.length ? c1[0].model : null,
+      slowest_model: c1.length > 1 ? c1[c1.length - 1].model : null,
+      best_tps_median: best ? best.tps_median : null,
+      best_model: best ? best.model : null,
+      best_concurrency: best ? best.concurrency : null,
+      median_ttft_spread_pct: median(spreads),
+      spread_settings: spreads.length,
+      total_minutes: runs.reduce((s, r) => s + (r.benchmark_duration_sec || 0), 0) / 60,
+    }];
+  },
+});
+
+AP.HL = {
+  speed_gap_x: { fmt: (v) => d3.format('.1f')(v), unit: '×' },
+  best_tps_median: { fmt: (v) => AP.fmt1(v), unit: 'tok/s' },
+  median_ttft_spread_pct: { fmt: (v) => AP.fmt0(v), unit: '%' },
+  total_minutes: { fmt: (v) => d3.format('.1f')(v), unit: 'min' },
+};
+
+dash.draw('hl', (el) => {
+  const h = dash.data('highlights');
+  if (h.status === 'loading') return;
+  el.classList.remove('dash-skeleton');
+  el.replaceChildren();
+  const row = h.status === 'ok' && h.data ? h.data[0] : null, k = AP.HL[el.dataset.field];
+  if (!row || row[el.dataset.field] == null) { el.textContent = h.status === 'error' ? 'Error' : '—'; return; }
+  const u = document.createElement('span'); u.className = 'ap-unit'; u.textContent = k.unit;
+  el.append(AP.mark('highlights', el.dataset.field, 'scope=all', k.fmt(row[el.dataset.field])), u);
+});
+
+dash.draw('hl-sub', (el) => {
+  const h = dash.data('highlights');
+  const row = h.status === 'ok' && h.data ? h.data[0] : null;
+  el.replaceChildren();
+  if (!row) { el.textContent = '—'; return; }
+  const m = (f, t) => AP.mark('highlights', f, 'scope=all', t);
+  switch (el.dataset.field) {
+    case 'speed_gap_x': el.append(`${row.fastest_model} vs ${row.slowest_model}, output tokens/s`); break;
+    case 'best_tps_median': el.append(`${row.best_model} at concurrency `, m('best_concurrency', String(row.best_concurrency))); break;
+    case 'median_ttft_spread_pct': el.append('Median across ', m('spread_settings', String(row.spread_settings)), ' repeated settings'); break;
+    case 'total_minutes': el.append('Measured load time across all runs'); break;
+  }
+});
+
+dash.draw('limit', (el) => { el.textContent = AP.fmt0(AP.LIMIT_MS); });
+
+dash.draw('cov', (el) => {
+  const c = dash.data('coverage');
+  const row = c.status === 'ok' && c.data ? c.data[0] : null;
+  el.textContent = row && row[el.dataset.field] != null ? AP.fmt0(row[el.dataset.field]) : '—';
+});
+
+dash.draw('swatch', (el) => {
+  const s = dash.data('sweep');
+  el.style.background = s.status === 'ok' ? AP.color(s.data, el.dataset.model) : 'var(--cds-chart-muted)';
+});
+
+dash.draw('peak', (el) => {
+  const { row } = AP.bestRow(el.dataset.model);
+  el.textContent = row && row.peak_tps_median != null ? AP.fmt0(row.peak_tps_median) : '—';
+});
+
+dash.draw('verdict', (el) => {
+  const { status, row } = AP.bestRow(el.dataset.model);
+  el.replaceChildren();
+  el.classList.remove('ap-ok', 'ap-bad');
+  if (!row) { el.textContent = status === 'error' ? 'Could not load runs' : '—'; return; }
+  const good = row.rec_concurrency != null;
+  el.classList.add(good ? 'ap-ok' : 'ap-bad');
+  el.append(AP.icon(good ? 'check' : 'x'), good ? 'Meets the TTFT limit' : 'Never met the TTFT limit');
+});
+
+dash.draw('verdict-sub', (el) => {
+  const { row } = AP.bestRow(el.dataset.model);
+  el.replaceChildren();
+  if (!row) { el.textContent = '—'; return; }
+  const w = 'model=' + row.model, m = (f, t) => AP.mark('best', f, w, t);
+  if (row.rec_concurrency == null) {
+    el.append(m('passing_runs', String(row.passing_runs)), ' of ', m('runs', String(row.runs)),
+      ' runs passed. Fastest median TTFT p95 was ', m('lowest_ttft_median', AP.fmt0(row.lowest_ttft_median)), ' ms.');
+  } else {
+    el.append('Recommended: concurrency ', m('rec_concurrency', String(row.rec_concurrency)), ' at ',
+      m('rec_tps_median', AP.fmt1(row.rec_tps_median)), ' tok/s median, passing in every run there.');
+  }
+});
+
+AP.KPI = {
+  rec: { field: 'rec_tps_median', fmt: (v) => AP.fmt1(v), unit: 'tok/s', none: 'None' },
+  peak: { field: 'peak_tps_median', fmt: (v) => AP.fmt1(v), unit: 'tok/s' },
+  ttft: { field: 'lowest_ttft_median', fmt: (v) => AP.fmt0(v), unit: 'ms' },
+  itl: { field: 'per_stream_tps', fmt: (v) => AP.fmt0(v), unit: 'tok/s' },
+  gain: { field: 'scaling_gain_pct', fmt: (v) => (v >= 0 ? '+' : '') + AP.fmt0(v), unit: '%' },
+  queue: { field: 'queue_cost_x', fmt: (v) => d3.format('.1f')(v), unit: '× TTFT' },
+};
+
+dash.draw('kpi', (el) => {
+  const { status, row } = AP.bestRow(el.dataset.model);
+  if (status === 'loading') return;
+  el.classList.remove('dash-skeleton');
+  el.replaceChildren();
+  const k = AP.KPI[el.dataset.kpi];
+  if (!row || !k) { el.textContent = status === 'error' ? 'Error' : '—'; return; }
+  const v = row[k.field];
+  if (v == null) { el.textContent = k.none || 'n/a'; return; }
+  const u = document.createElement('span'); u.className = 'ap-unit'; u.textContent = k.unit;
+  el.append(AP.mark('best', k.field, 'model=' + row.model, k.fmt(v)), u);
+});
+
+dash.draw('kpi-sub', (el) => {
+  const { row } = AP.bestRow(el.dataset.model);
+  el.replaceChildren();
+  if (!row) { el.textContent = '—'; return; }
+  const w = 'model=' + row.model, m = (f, t) => AP.mark('best', f, w, t);
+  switch (el.dataset.kpi) {
+    case 'rec':
+      if (row.rec_concurrency == null) el.append('No setting passed in every run');
+      else el.append('Concurrency ', m('rec_concurrency', String(row.rec_concurrency)), ' · TTFT p95 ', m('rec_ttft_median', AP.fmt0(row.rec_ttft_median)), ' ms');
+      break;
+    case 'peak':
+      el.append('At concurrency ', m('peak_concurrency', String(row.peak_concurrency)));
+      break;
+    case 'ttft':
+      el.append('At concurrency ', m('lowest_ttft_concurrency', String(row.lowest_ttft_concurrency)));
+      break;
+    case 'itl':
+      el.append('ITL p95 ', m('lowest_itl_median', AP.fmt1(row.lowest_itl_median)), ' ms at concurrency ', m('lowest_itl_concurrency', String(row.lowest_itl_concurrency)));
+      break;
+    case 'gain':
+      el.append('Peak throughput at concurrency ', m('peak_concurrency', String(row.peak_concurrency)), ' vs concurrency 1');
+      break;
+    case 'queue':
+      el.append('Wait for first token at concurrency ', m('peak_concurrency', String(row.peak_concurrency)), ' vs concurrency 1');
+      break;
+  }
+});
+
+dash.draw('stopnote', (el) => {
+  const { row } = AP.bestRow(el.dataset.model);
+  const stopped = row && row.max_concurrency != null && row.max_concurrency < Math.max(...AP.PLANNED);
+  el.hidden = !stopped;
+  el.replaceChildren();
+  if (stopped) {
+    el.append(AP.icon('alert', 'ap-warn'), ' Never run above concurrency ',
+      AP.mark('best', 'max_concurrency', 'model=' + row.model, String(row.max_concurrency)),
+      ': the sweep stops a model once TTFT p95 passes 5 s.');
+  }
+});
+
+dash.draw('matrix', (tb) => {
+  const s = dash.data('sweep'), p = dash.data('points');
+  tb.replaceChildren();
+  if (s.status !== 'ok' || p.status !== 'ok' || !p.data) {
+    const td = tb.insertRow().insertCell(); td.colSpan = 5;
+    td.textContent = s.status === 'error' ? 'Could not load runs.' : '—';
+    return;
+  }
+  for (const model of AP.models(s.data)) {
+    const tr = tb.insertRow();
+    const sw = document.createElement('span'); sw.className = 'ap-swatch'; sw.style.background = AP.color(s.data, model);
+    const lab = document.createElement('span'); lab.className = 'ap-status'; lab.append(sw, model);
+    tr.insertCell().append(lab);
+    for (const c of AP.PLANNED) {
+      const pt = p.data.find((x) => x.model === model && x.concurrency === c);
+      const st = document.createElement('span');
+      if (!pt) { st.className = 'ap-status ap-skip'; st.append(AP.icon('skip'), 'Not run'); }
+      else {
+        const [ic, cls] = AP.passTone(pt);
+        st.className = 'ap-status ' + cls;
+        st.append(AP.icon(ic), `${pt.passes}/${pt.runs} pass`);
+      }
+      tr.insertCell().append(st);
+    }
+  }
+});
+
+dash.draw('points', (tb) => {
+  const s = dash.data('sweep'), p = dash.data('points');
+  tb.replaceChildren();
+  if (p.status !== 'ok' || !p.data || s.status !== 'ok') {
+    const td = tb.insertRow().insertCell(); td.colSpan = 8; td.className = 'l';
+    td.textContent = p.status === 'error' || s.status === 'error' ? 'Could not load runs.' : '—';
+    return;
+  }
+  const rows = p.data.filter((x) => x.model === tb.dataset.model);
+  const maxTps = d3.max(p.data, (x) => x.tps_median) || 1;
+  const color = AP.color(s.data, tb.dataset.model);
+  const { row: best } = AP.bestRow(tb.dataset.model);
+  const nf = (f) => (v) => (v == null ? 'n/a' : f(v));
+  for (const x of rows) {
+    const tr = tb.insertRow();
+    tr.setAttribute('data-key', x.key);
+    if (best && best.rec_concurrency === x.concurrency) tr.className = 'ap-best';
+    tr.insertCell().textContent = String(x.concurrency);
+    tr.insertCell().textContent = String(x.runs);
+    const pc = tr.insertCell(); pc.className = 'l';
+    const [ic, cls] = AP.passTone(x);
+    const st = document.createElement('span'); st.className = 'ap-status ' + cls;
+    st.append(AP.icon(ic), `${x.passes} of ${x.runs}`);
+    pc.append(st);
+    tr.insertCell().textContent = nf(AP.fmt0)(x.ttft_p95_median);
+    const r1 = tr.insertCell(); r1.className = 'ap-range';
+    r1.textContent = x.runs > 1 ? `${AP.fmt0(x.ttft_p95_min)}–${AP.fmt0(x.ttft_p95_max)}` : '—';
+    const tc = tr.insertCell();
+    const wrap = document.createElement('div'); wrap.className = 'ap-barcell';
+    const bar = document.createElement('span'); bar.className = 'ap-bar';
+    bar.style.width = Math.round(60 * (x.tps_median || 0) / maxTps) + 'px';
+    bar.style.background = color;
+    const v = document.createElement('span'); v.textContent = nf(AP.fmt1)(x.tps_median);
+    wrap.append(bar, v); tc.append(wrap);
+    const r2 = tr.insertCell(); r2.className = 'ap-range';
+    r2.textContent = x.runs > 1 ? `${AP.fmt1(x.tps_min)}–${AP.fmt1(x.tps_max)}` : '—';
+    tr.insertCell().textContent = nf((n) => d3.format(',.2f')(n))(x.itl_p95_median);
+  }
+});
+
+dash.draw('rows', (tb) => {
+  const s = dash.data('sweep'), d = dash.data('decision');
+  tb.replaceChildren();
+  if (s.status !== 'ok') {
+    const td = tb.insertRow().insertCell(); td.colSpan = 9; td.className = 'l';
+    td.textContent = s.status === 'error' ? 'Could not load runs.' : '—';
+    return;
+  }
+  const dec = new Map((d.status === 'ok' && d.data ? d.data : []).map((r) => [r.run_id, r.decision]));
+  const rows = s.data.filter((r) => r.model === tb.dataset.model)
+    .sort((a, b) => a.concurrency - b.concurrency || (a.run_id < b.run_id ? -1 : 1));
+  const nf = (f) => (v) => (v == null ? 'n/a' : f(v));
+  const cols = [['concurrency', String], ['error_rate_pct', nf(d3.format('.1~f'))], ['ttft_p50_ms', nf(AP.fmt0)],
+    ['ttft_p95_ms', nf(AP.fmt0)], ['itl_p95_ms', nf(d3.format(',.2f'))], ['output_tokens_per_sec', nf(AP.fmt1)]];
+  for (const r of rows) {
+    const tr = tb.insertRow();
+    const g = tr.insertCell(); g.className = 'l'; g.textContent = r.group_label;
+    for (const [k, f] of cols) tr.insertCell().textContent = f(r[k]);
+    const txt = dec.get(r.run_id) || '—';
+    const [ic, cls] = AP.DECISION[txt] || ['info', ''];
+    const st = document.createElement('span'); st.className = 'ap-status ' + cls; st.append(AP.icon(ic), txt);
+    const dc = tr.insertCell(); dc.className = 'l'; dc.append(st);
+    const rc = tr.insertCell(); rc.className = 'l ap-runid'; rc.textContent = r.run_id;
+  }
+});
+
+AP.chart = function (el, opts) {
+  const s = dash.data('sweep'), p = dash.data('points');
+  el.replaceChildren();
+  if (s.status !== 'ok' || p.status !== 'ok' || !p.data) {
+    el.textContent = s.status === 'error' || p.status === 'error' ? 'Could not load runs.' : '—';
+    return;
+  }
+  const runs = s.data.filter((r) => r.outcome === 'completed' && r[opts.runField] != null);
+  const pts = p.data.filter((x) => x[opts.med] != null);
+  const models = AP.models(s.data);
+  const groups = [...new Set(s.data.map((r) => r.group))];
+  const xs = [...new Set(pts.map((x) => x.concurrency))].sort((a, b) => a - b);
+  const W = Math.max(280, el.clientWidth), H = 250;
+
+  const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H)
+    .attr('role', 'img').attr('aria-label', opts.aria);
+  const probe = svg.append('text').attr('class', 'ap-endlabel');
+  const textW = (t) => { probe.text(t); return probe.node().getComputedTextLength() || t.length * 7; };
+
+  const vals = runs.map((r) => r[opts.runField]).concat(opts.ref != null ? [opts.ref] : []);
+  const y = opts.log
+    ? d3.scaleLog().domain([d3.min(vals) / 1.4, d3.max(vals) * 1.4])
+    : d3.scaleLinear().domain([0, d3.max(vals) * 1.12]).nice();
+  const ticks = opts.log
+    ? [50, 100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter((t) => t >= y.domain()[0] && t <= y.domain()[1])
+    : y.ticks(5);
+  const tf = d3.format(',');
+  const m = { t: 10, b: 34, l: d3.max(ticks.map((t) => textW(tf(t)))) + 10, r: d3.max(models.map((mo) => textW(mo))) + 14 };
+  probe.remove();
+  y.range([H - m.b, m.t]);
+  const x = d3.scalePoint().domain(xs).range([m.l, W - m.r]).padding(0.3);
+  const step = x.step ? x.step() : 40;
+  const mOff = (mo) => (models.indexOf(mo) - (models.length - 1) / 2) * Math.min(10, step * 0.12);
+  const gOff = (g) => (groups.indexOf(g) - (groups.length - 1) / 2) * 3;
+  const col = (mo) => AP.color(s.data, mo);
+
+  if (opts.ref != null) {
+    svg.append('rect').attr('x', m.l).attr('width', W - m.r - m.l)
+      .attr('y', y(opts.ref)).attr('height', Math.max(0, H - m.b - y(opts.ref)))
+      .style('fill', 'var(--color-ok)').style('opacity', 0.08);
+  }
+  svg.append('g').selectAll('line').data(ticks).join('line')
+    .attr('x1', m.l).attr('x2', W - m.r).attr('y1', (t) => y(t)).attr('y2', (t) => y(t))
+    .style('stroke', 'var(--cds-chart-grid)');
+  svg.append('g').selectAll('text').data(ticks).join('text')
+    .attr('x', m.l - 6).attr('y', (t) => y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text((t) => tf(t));
+  svg.append('g').selectAll('text').data(xs).join('text')
+    .attr('x', (c) => x(c)).attr('y', H - m.b + 16).attr('text-anchor', 'middle').text((c) => c);
+  svg.append('text').attr('x', (m.l + W - m.r) / 2).attr('y', H - 2).attr('text-anchor', 'middle').text('Concurrent requests');
+  svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', H - m.b).attr('y2', H - m.b)
+    .style('stroke', 'var(--cds-chart-axis)');
+  if (opts.ref != null) {
+    svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', y(opts.ref)).attr('y2', y(opts.ref))
+      .style('stroke', 'var(--cds-chart-reference)').style('stroke-width', 1.5).style('stroke-dasharray', '5 4');
+    svg.append('text').attr('x', W - m.r).attr('y', y(opts.ref) + 14).attr('text-anchor', 'end').text(AP.fmt0(opts.ref) + ' ms limit');
+  }
+
+  // range bars
+  svg.append('g').selectAll('line').data(pts.filter((q) => q.runs > 1)).join('line')
+    .attr('x1', (q) => x(q.concurrency) + mOff(q.model)).attr('x2', (q) => x(q.concurrency) + mOff(q.model))
+    .attr('y1', (q) => y(q[opts.min])).attr('y2', (q) => y(q[opts.max]))
+    .style('stroke', (q) => col(q.model)).style('stroke-width', 2).style('opacity', 0.35);
+  // run dots
+  svg.append('g').selectAll('circle').data(runs).join('circle')
+    .attr('cx', (r) => x(r.concurrency) + mOff(r.model) + gOff(r.group)).attr('cy', (r) => y(r[opts.runField])).attr('r', 3)
+    .style('fill', (r) => col(r.model)).style('opacity', 0.5);
+  // median lines + points
+  const series = models.map((mo) => ({ model: mo, pts: pts.filter((q) => q.model === mo).sort((a, b) => a.concurrency - b.concurrency) })).filter((se) => se.pts.length);
+  const line = d3.line().x((q) => x(q.concurrency) + mOff(q.model)).y((q) => y(q[opts.med]));
+  svg.append('g').selectAll('path').data(series).join('path')
+    .attr('d', (se) => line(se.pts)).style('fill', 'none').style('stroke-width', 2).style('stroke', (se) => col(se.model));
+  const meds = series.flatMap((se) => se.pts);
+  svg.append('g').selectAll('circle').data(meds).join('circle')
+    .attr('cx', (q) => x(q.concurrency) + mOff(q.model)).attr('cy', (q) => y(q[opts.med])).attr('r', 4.5)
+    .style('fill', (q) => col(q.model)).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+  const ends = series.map((se) => { const q = se.pts[se.pts.length - 1]; return { model: se.model, x: x(q.concurrency) + mOff(q.model) + 10, y: y(q[opts.med]) }; })
+    .sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 14) ends[i].y = ends[i - 1].y + 14;
+  svg.append('g').selectAll('text').data(ends).join('text').attr('class', 'ap-endlabel')
+    .attr('x', (e) => e.x).attr('y', (e) => e.y).attr('dy', '0.32em').text((e) => e.model);
+
+  const tip = d3.select(el).append('div').attr('class', 'ap-tip').attr('hidden', true);
+  const show = (ev, q) => {
+    tip.attr('hidden', null); tip.node().replaceChildren();
+    tip.append('div').text(`${q.model} · concurrency ${q.concurrency}`);
+    tip.append('div').text(`Median ${opts.fmt(q[opts.med])}`);
+    tip.append('div').attr('class', 'ap-tip-k').text(q.runs > 1 ? `Range ${opts.fmt(q[opts.min])} – ${opts.fmt(q[opts.max])} · ${q.runs} runs` : '1 run');
+    tip.append('div').attr('class', 'ap-tip-k').text(`${q.passes} of ${q.runs} under the ${AP.fmt0(AP.LIMIT_MS)} ms limit`);
+    const bw = el.clientWidth, tw = tip.node().offsetWidth, sh = el.querySelector('svg').clientHeight;
+    const px = ((x(q.concurrency) + mOff(q.model)) / W) * bw, py = (y(q[opts.med]) / H) * sh;
+    tip.style('left', Math.max(0, Math.min(bw - tw, px - tw / 2)) + 'px').style('top', Math.max(0, py - tip.node().offsetHeight - 12) + 'px');
+  };
+  svg.append('g').selectAll('circle').data(meds).join('circle')
+    .attr('cx', (q) => x(q.concurrency) + mOff(q.model)).attr('cy', (q) => y(q[opts.med])).attr('r', 14)
+    .style('fill', 'transparent')
+    .on('pointerenter', show).on('pointerleave', () => tip.attr('hidden', true));
+};
+
+dash.draw('chart-itl', (el) => AP.chart(el, {
+  runField: 'itl_p95_ms', med: 'itl_p95_median', min: 'itl_p95_min', max: 'itl_p95_max', log: false,
+  fmt: (v) => d3.format(',.1f')(v) + ' ms',
+  aria: 'p95 inter-token latency in milliseconds by concurrency for each model: a dot per run, a line through the medians and a bar for the range',
+}));
+dash.draw('chart-latency', (el) => AP.chart(el, {
+  runField: 'request_latency_p95_ms', med: 'latency_p95_median', min: 'latency_p95_min', max: 'latency_p95_max', log: true,
+  fmt: (v) => AP.fmt0(v) + ' ms',
+  aria: 'p95 full request latency in milliseconds by concurrency for each model, log scale: a dot per run, a line through the medians and a bar for the range',
+}));
+
+dash.draw('chart-tradeoff', (el) => {
+  const s = dash.data('sweep'), p = dash.data('points');
+  el.replaceChildren();
+  if (s.status !== 'ok' || p.status !== 'ok' || !p.data) { el.textContent = s.status === 'error' || p.status === 'error' ? 'Could not load runs.' : '—'; return; }
+  const runs = s.data.filter((r) => r.outcome === 'completed' && r.ttft_p95_ms != null && r.output_tokens_per_sec != null);
+  const pts = p.data.filter((q) => q.ttft_p95_median != null && q.tps_median != null);
+  const models = AP.models(s.data), col = (mo) => AP.color(s.data, mo);
+  const W = Math.max(280, el.clientWidth), H = 270;
+  const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
+    .attr('aria-label', 'Scatter of output tokens per second against p95 time to first token, log scale, one line per model through concurrency 1, 2, 4 and 8, with the area under the 500 ms limit shaded');
+  const probe = svg.append('text'); const textW = (t) => { probe.text(t); return probe.node().getComputedTextLength() || t.length * 7; };
+  const xv = runs.map((r) => r.ttft_p95_ms).concat([AP.LIMIT_MS]);
+  const x = d3.scaleLog().domain([d3.min(xv) / 1.5, d3.max(xv) * 1.5]);
+  const y = d3.scaleLinear().domain([0, d3.max(runs, (r) => r.output_tokens_per_sec) * 1.15]).nice();
+  const yt = y.ticks(5), tf = d3.format(',');
+  const xt = [100, 200, 500, 1000, 2000, 5000, 10000, 20000].filter((t) => t >= x.domain()[0] && t <= x.domain()[1]);
+  const m = { t: 12, r: 16, b: 38, l: d3.max(yt.map((t) => textW(tf(t)))) + 10 };
+  probe.remove();
+  x.range([m.l, W - m.r]); y.range([H - m.b, m.t]);
+  const shown = xt.filter((t, i) => W > 420 || [100, 500, 2000, 10000].includes(t));
+  svg.append('rect').attr('x', m.l).attr('y', m.t).attr('width', Math.max(0, x(AP.LIMIT_MS) - m.l)).attr('height', H - m.b - m.t)
+    .style('fill', 'var(--color-ok)').style('opacity', 0.08);
+  svg.append('g').selectAll('line').data(yt).join('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', (t) => y(t)).attr('y2', (t) => y(t)).style('stroke', 'var(--cds-chart-grid)');
+  svg.append('g').selectAll('text').data(yt).join('text').attr('x', m.l - 6).attr('y', (t) => y(t)).attr('dy', '0.32em').attr('text-anchor', 'end').text((t) => tf(t));
+  svg.append('g').selectAll('text').data(shown).join('text').attr('x', (t) => x(t)).attr('y', H - m.b + 16).attr('text-anchor', 'middle').text((t) => tf(t));
+  svg.append('text').attr('x', (m.l + W - m.r) / 2).attr('y', H - 2).attr('text-anchor', 'middle').text('TTFT p95 (ms)');
+  svg.append('line').attr('x1', m.l).attr('x2', W - m.r).attr('y1', H - m.b).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-axis)');
+  svg.append('line').attr('x1', x(AP.LIMIT_MS)).attr('x2', x(AP.LIMIT_MS)).attr('y1', m.t).attr('y2', H - m.b)
+    .style('stroke', 'var(--cds-chart-reference)').style('stroke-width', 1.5).style('stroke-dasharray', '5 4');
+  svg.append('text').attr('x', x(AP.LIMIT_MS) + 4).attr('y', m.t + 10).text(AP.fmt0(AP.LIMIT_MS) + ' ms limit');
+  svg.append('g').selectAll('circle').data(runs).join('circle').attr('cx', (r) => x(r.ttft_p95_ms)).attr('cy', (r) => y(r.output_tokens_per_sec)).attr('r', 3)
+    .style('fill', (r) => col(r.model)).style('opacity', 0.45);
+  const series = models.map((mo) => ({ model: mo, pts: pts.filter((q) => q.model === mo).sort((a, b) => a.concurrency - b.concurrency) })).filter((se) => se.pts.length);
+  const line = d3.line().x((q) => x(q.ttft_p95_median)).y((q) => y(q.tps_median));
+  svg.append('g').selectAll('path').data(series).join('path').attr('d', (se) => line(se.pts)).style('fill', 'none').style('stroke-width', 2).style('stroke', (se) => col(se.model));
+  const meds = series.flatMap((se) => se.pts);
+  svg.append('g').selectAll('circle').data(meds).join('circle').attr('cx', (q) => x(q.ttft_p95_median)).attr('cy', (q) => y(q.tps_median)).attr('r', 4.5)
+    .style('fill', (q) => col(q.model)).style('stroke', 'var(--color-panel)').style('stroke-width', 2);
+  svg.append('g').selectAll('text').data(meds).join('text').attr('x', (q) => x(q.ttft_p95_median)).attr('y', (q) => y(q.tps_median) - 9)
+    .attr('text-anchor', 'middle').text((q) => 'c' + q.concurrency);
+  const ends = series.map((se) => { const q = se.pts[0]; return { model: se.model, x: x(q.ttft_p95_median), y: y(q.tps_median) + 18 }; });
+  svg.append('g').selectAll('text').data(ends).join('text').attr('class', 'ap-endlabel').attr('x', (e) => Math.max(m.l + 2, e.x - 6)).attr('y', (e) => e.y).text((e) => e.model);
+  const tip = d3.select(el).append('div').attr('class', 'ap-tip').attr('hidden', true);
+  svg.append('g').selectAll('circle').data(meds).join('circle').attr('cx', (q) => x(q.ttft_p95_median)).attr('cy', (q) => y(q.tps_median)).attr('r', 14)
+    .style('fill', 'transparent')
+    .on('pointerenter', (ev, q) => {
+      tip.attr('hidden', null); tip.node().replaceChildren();
+      tip.append('div').text(`${q.model} · concurrency ${q.concurrency}`);
+      tip.append('div').text(`${AP.fmt1(q.tps_median)} tok/s · TTFT p95 ${AP.fmt0(q.ttft_p95_median)} ms (medians)`);
+      tip.append('div').attr('class', 'ap-tip-k').text(`${q.passes} of ${q.runs} runs under the limit`);
+      const bw = el.clientWidth, tw = tip.node().offsetWidth, sh = el.querySelector('svg').clientHeight;
+      const px = (x(q.ttft_p95_median) / W) * bw, py = (y(q.tps_median) / H) * sh;
+      tip.style('left', Math.max(0, Math.min(bw - tw, px - tw / 2)) + 'px').style('top', Math.max(0, py - tip.node().offsetHeight - 12) + 'px');
+    })
+    .on('pointerleave', () => tip.attr('hidden', true));
+});
+
+dash.draw('chart-spread', (el) => {
+  const s = dash.data('sweep'), p = dash.data('points');
+  el.replaceChildren();
+  if (s.status !== 'ok' || p.status !== 'ok' || !p.data) { el.textContent = s.status === 'error' || p.status === 'error' ? 'Could not load runs.' : '—'; return; }
+  const rows = p.data.filter((q) => q.ttft_spread_pct != null);
+  if (!rows.length) { el.textContent = 'No setting has more than one run yet.'; return; }
+  const col = (mo) => AP.color(s.data, mo), lab = (q) => `${q.model} · c=${q.concurrency}`;
+  const W = Math.max(280, el.clientWidth), bh = 26, H = rows.length * bh + 34;
+  const svg = d3.select(el).append('svg').attr('viewBox', `0 0 ${W} ${H}`).attr('height', H).attr('role', 'img')
+    .attr('aria-label', 'Horizontal bars of TTFT p95 spread between repeated runs, as a percentage of the median, for each model and concurrency');
+  const probe = svg.append('text'); const textW = (t) => { probe.text(t); return probe.node().getComputedTextLength() || t.length * 7; };
+  const m = { t: 4, r: 44, b: 30, l: d3.max(rows.map((q) => textW(lab(q)))) + 12 };
+  probe.remove();
+  const x = d3.scaleLinear().domain([0, d3.max(rows, (q) => q.ttft_spread_pct) * 1.05]).nice().range([m.l, W - m.r]);
+  const y = d3.scaleBand().domain(rows.map(lab)).range([m.t, H - m.b]).padding(0.3);
+  const xt = x.ticks(W > 420 ? 5 : 3);
+  svg.append('g').selectAll('line').data(xt).join('line').attr('x1', (t) => x(t)).attr('x2', (t) => x(t)).attr('y1', m.t).attr('y2', H - m.b).style('stroke', 'var(--cds-chart-grid)');
+  svg.append('g').selectAll('text').data(xt).join('text').attr('x', (t) => x(t)).attr('y', H - m.b + 16).attr('text-anchor', 'middle').text((t) => t + '%');
+  svg.append('g').selectAll('text').data(rows).join('text').attr('x', m.l - 8).attr('y', (q) => y(lab(q)) + y.bandwidth() / 2).attr('dy', '0.32em').attr('text-anchor', 'end').text(lab);
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', m.l).attr('y', (q) => y(lab(q)))
+    .attr('width', (q) => Math.max(2, x(q.ttft_spread_pct) - m.l)).attr('height', y.bandwidth()).attr('rx', 3)
+    .style('fill', (q) => col(q.model));
+  svg.append('g').selectAll('text').data(rows).join('text').attr('class', 'ap-endlabel').attr('x', (q) => x(q.ttft_spread_pct) + 6)
+    .attr('y', (q) => y(lab(q)) + y.bandwidth() / 2).attr('dy', '0.32em').text((q) => AP.fmt0(q.ttft_spread_pct) + '%');
+  const tip = d3.select(el).append('div').attr('class', 'ap-tip').attr('hidden', true);
+  svg.append('g').selectAll('rect').data(rows).join('rect').attr('x', 0).attr('y', (q) => y(lab(q)) - 3).attr('width', W).attr('height', y.bandwidth() + 6)
+    .style('fill', 'transparent')
+    .on('pointerenter', (ev, q) => {
+      tip.attr('hidden', null); tip.node().replaceChildren();
+      tip.append('div').text(lab(q));
+      tip.append('div').text(`TTFT p95 ${AP.fmt0(q.ttft_p95_min)} – ${AP.fmt0(q.ttft_p95_max)} ms over ${q.runs} runs`);
+      tip.append('div').attr('class', 'ap-tip-k').text(`Median ${AP.fmt0(q.ttft_p95_median)} ms`);
+      const bw = el.clientWidth, tw = tip.node().offsetWidth, sh = el.querySelector('svg').clientHeight;
+      tip.style('left', Math.max(0, Math.min(bw - tw, (x(q.ttft_spread_pct) / W) * bw - tw / 2)) + 'px').style('top', Math.max(0, (y(lab(q)) / H) * sh - tip.node().offsetHeight - 6) + 'px');
+    })
+    .on('pointerleave', () => tip.attr('hidden', true));
+});
+
+dash.draw('chart-tps', (el) => AP.chart(el, {
+  runField: 'output_tokens_per_sec', med: 'tps_median', min: 'tps_min', max: 'tps_max', log: false,
+  fmt: (v) => AP.fmt1(v) + ' tok/s',
+  aria: 'Output tokens per second by concurrency for each model: a dot per run, a line through the medians and a bar for the range',
+}));
+dash.draw('chart-ttft', (el) => AP.chart(el, {
+  runField: 'ttft_p95_ms', med: 'ttft_p95_median', min: 'ttft_p95_min', max: 'ttft_p95_max', log: true, ref: AP.LIMIT_MS,
+  fmt: (v) => AP.fmt0(v) + ' ms',
+  aria: 'p95 time to first token in milliseconds by concurrency for each model, log scale: a dot per run, a line through the medians, a bar for the range, and the area under the 500 ms limit shaded',
+}));
+</script>

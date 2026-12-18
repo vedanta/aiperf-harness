@@ -1,0 +1,83 @@
+mcp:
+  description: |
+    AIPerf benchmark harness. Endpoints, models, tokenizers, workloads and limits come from the
+    operator's harness.yaml; you choose only target, model, profile and concurrency from what
+    list_models returns. Runs are sequential (one at a time). Only runs with outcome "completed"
+    count as evidence.
+  run:
+    shell: /bin/bash
+  tools:
+    - name: list_models
+      description: |
+        Call this first. Returns one JSON line with the policy (allowed concurrency_levels,
+        ttft_p95_limit_ms pass rule, stop_ttft_p95_ms stop rule), the profile names and the
+        default target, then one line per approved model: target, model, available (null if the
+        endpoint is unreachable).
+      run:
+        timeout: "20s"
+        env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG]
+        command: '"$HARNESS_ROOT/scripts/models.sh"'
+
+    - name: run_benchmark
+      description: |
+        Execute one bounded AIPerf run and wait for it to finish. Returns run_id, outcome
+        (completed|failed|busy|rejected) and exit_status. Then call get_summary with the run_id.
+        A 20-request smoke run takes ~20-90 s depending on the model.
+      params:
+        profile:
+          type: string
+          description: "Workload profile name from list_models (e.g. 'smoke')"
+          required: true
+        concurrency:
+          type: number
+          description: "Concurrent requests: one of policy.concurrency_levels from list_models"
+          required: true
+        model:
+          type: string
+          description: "Model name exactly as returned by list_models"
+          required: true
+        target:
+          type: string
+          description: "Target name from list_models; empty means the default target"
+          default: ""
+      constraints:
+        - "profile.matches('^[A-Za-z0-9_-]{1,40}$')"
+        - "concurrency >= 1.0 && concurrency <= 1024.0"
+        - "model.matches('^[A-Za-z0-9][A-Za-z0-9._:/-]{0,120}$')"
+        - "target == '' || target.matches('^[A-Za-z0-9][A-Za-z0-9._:/-]{0,60}$')"
+      run:
+        timeout: "30m"
+        env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG, AIPERF_HARNESS_DATA_DIR, HOME, HF_TOKEN, OPENAI_API_KEY, NVIDIA_API_KEY, NGC_API_KEY]
+        command: '"$HARNESS_ROOT/scripts/run.sh" ''{{ .profile }}'' ''{{ .concurrency }}'' ''{{ .model }}'' ''{{ .target }}'''
+
+    - name: list_runs
+      description: "List recent benchmark runs (newest first) with run_id, target, model, profile, concurrency and outcome."
+      params:
+        limit:
+          type: number
+          description: "Maximum runs to return (1-100, default 20)"
+          default: 20
+      constraints:
+        - "limit >= 1.0 && limit <= 100.0"
+      run:
+        timeout: "15s"
+        env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG, AIPERF_HARNESS_DATA_DIR]
+        command: '"$HARNESS_ROOT/scripts/list.sh" {{ .limit }}'
+
+    - name: get_summary
+      description: |
+        Return selected metrics for a completed run: TTFT, ITL, request latency (avg and p95, ms),
+        output tokens/sec, request counts, error rate and error summary, plus run metadata and
+        evidence path. null means unavailable, never zero. Non-completed runs return a note to
+        exclude them.
+      params:
+        run_id:
+          type: string
+          description: "A run_id exactly as returned by run_benchmark or list_runs"
+          required: true
+      constraints:
+        - "run_id.matches('^[0-9]{8}T[0-9]{6}Z-[a-z0-9.-]+-c[0-9]+-[0-9a-f]{4}$')"
+      run:
+        timeout: "15s"
+        env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG, AIPERF_HARNESS_DATA_DIR]
+        command: '"$HARNESS_ROOT/scripts/summary.sh" {{ .run_id }}'

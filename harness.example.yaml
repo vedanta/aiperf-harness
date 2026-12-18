@@ -1,0 +1,45 @@
+# AIPerf harness configuration — EXAMPLE. Copy to harness.yaml, or run ./quickstart.sh to generate one.
+# Paths are relative to this file. Environment variables override some keys:
+#   AIPERF_HARNESS_CONFIG    path to this file          (default: <repo>/harness.yaml)
+#   AIPERF_HARNESS_DATA_DIR  overrides data_dir
+#   AIPERF_HARNESS_REPORTS_DIR overrides reports_dir
+
+data_dir: ./benchmarks        # one folder per run: run.json + AIPerf exports
+reports_dir: ./reports        # sweep reports and logs
+
+default_target: local-ollama
+
+# Inference endpoints the agent may benchmark. Only models listed here can be run.
+targets:
+  local-ollama:
+    url: http://localhost:11434
+    endpoint_type: chat               # AIPerf --endpoint-type
+    streaming: true
+    api_key_env: null                 # name of an env var holding the key, e.g. OPENAI_API_KEY
+    send_max_tokens: true             # Ollama ignores max_completion_tokens; send max_tokens = profile osl
+    models:
+      qwen2.5:0.5b:
+        tokenizer: Qwen/Qwen2.5-0.5B-Instruct
+      llama3:latest:
+        tokenizer: NousResearch/Meta-Llama-3-8B-Instruct
+
+# Fixed workloads. The agent picks one by name.
+profiles:
+  smoke:
+    isl: 128                  # mean input tokens (synthetic prompts)
+    osl: 64                   # output tokens per response
+    requests: 20              # measured requests per run
+    warmup_requests: 2
+    max_runtime_sec: 240
+  baseline:
+    isl: 256
+    osl: 128
+    requests: 40
+    warmup_requests: 4
+    max_runtime_sec: 480
+
+# Rules the agent and the reports apply.
+policy:
+  concurrency_levels: [1, 2, 4, 8]    # the only values run_benchmark accepts
+  ttft_p95_limit_ms: 500              # pass rule: 0% errors and TTFT p95 under this
+  stop_ttft_p95_ms: 5000              # stop a model's sweep once TTFT p95 exceeds this
