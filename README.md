@@ -1,29 +1,31 @@
 <h1 align="center">aiperf-harness</h1>
 
 <p align="center">
-  <em>Ask Claude to benchmark your LLM endpoints. Get a report you can check.</em>
+  <em>Ask your coding agent to benchmark your LLM endpoints. Get a report you can check.</em>
 </p>
 
 <p align="center">
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"></a>
   <a href="https://github.com/ai-dynamo/aiperf"><img src="https://img.shields.io/badge/AIPerf-0.15.0-76b900" alt="AIPerf 0.15.0"></a>
-  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/Claude_Code-skill_%2B_%2Fsweep-d97757" alt="Claude Code"></a>
+  <img src="https://img.shields.io/badge/MCP-any_coding_agent-6e56cf" alt="MCP: any coding agent">
+  <a href="https://claude.com/claude-code"><img src="https://img.shields.io/badge/tested_with-Claude_Code-d97757" alt="Tested with Claude Code"></a>
   <img src="https://img.shields.io/badge/platform-macOS_%7C_Linux-lightgrey" alt="macOS | Linux">
 </p>
 
-**aiperf-harness** lets Claude Code run real load tests on any OpenAI-compatible model server, such as Ollama, vLLM, NIM, SGLang or a hosted API. It puts [NVIDIA AIPerf](https://github.com/ai-dynamo/aiperf) behind a small, locked-down MCP server. Claude picks *what* to run from a list you define; the harness runs it, keeps the raw evidence and hands back the numbers. You get a recommendation in plain English, and every figure traces back to a file on disk.
+**aiperf-harness** lets an AI coding agent run real load tests on any OpenAI-compatible model server, such as Ollama, vLLM, NIM, SGLang or a hosted API. It puts [NVIDIA AIPerf](https://github.com/ai-dynamo/aiperf) behind a small, locked-down MCP server that any MCP-capable agent can use. It is tested with Claude Code, which also gets a ready-made skill and a `/sweep` command. The agent picks *what* to run from a list you define; the harness runs it, keeps the raw evidence and hands back the numbers. You get a recommendation in plain English, and every figure traces back to a file on disk.
 
 ```bash
 ./quickstart.sh      # install, configure and test (about 5 minutes; asks before installing anything)
-claude               # then type:
+claude               # or any MCP-capable coding agent; then type:
 /sweep               # every model × every concurrency level → reports/<time>-report.md
+                     # (other agents: "benchmark every model and write a report")
 ```
 
 You ask the question. The harness measures. The evidence stays on disk.
 
 ### What you get
 
-A real sweep of two local models, written by Claude from the measured runs:
+A real sweep of two local models, written by the agent (Claude Code) from the measured runs:
 
 > **qwen2.5:0.5b**: the best qualifying point is **concurrency 1 at 121.6 output tok/s** (TTFT p95 127.6 ms). Throughput peaked at concurrency 4, so it saturates there.
 > **llama3:latest**: **no run qualified**. TTFT p95 was over 500 ms at every concurrency level; the sweep stopped early at concurrency 4 (7,921 ms).
@@ -38,13 +40,13 @@ A real sweep of two local models, written by Claude from the measured runs:
 
 ## What it is not
 
-It is **not** a load generator; AIPerf does the measuring. It is **not** a monitoring system or a public leaderboard. It does **not** give Claude a shell: Claude can only call four tools, with names and values taken from your config. It is a thin, auditable layer that makes benchmarking something you can ask for.
+It is **not** a load generator; AIPerf does the measuring. It is **not** a monitoring system or a public leaderboard. It does **not** give the agent a shell: the agent can only call four tools, with names and values taken from your config. It is a thin, auditable layer that makes benchmarking something you can ask for.
 
 ## How it works
 
 The harness keeps three things apart:
 
-- **What may run** is defined in `harness.yaml`: endpoints, models, workloads (profiles), concurrency levels and the pass rule. Claude can't change it through the tools.
+- **What may run** is defined in `harness.yaml`: endpoints, models, workloads (profiles), concurrency levels and the pass rule. The agent can't change it through the tools.
 - **How it runs** is up to the scripts. They check every value against the config, take a lock so only one benchmark runs at a time, build the AIPerf command, enforce a time limit and record the outcome.
 - **What happened** goes into `benchmarks/<run_id>/`: AIPerf's raw output plus a `run.json` record. Nothing is overwritten, and a run counts only if it fully completed.
 
@@ -54,10 +56,10 @@ The harness keeps three things apart:
 flowchart TB
     you(["👤 You<br/>chat · /sweep · scripts/sweep.sh"])
 
-    subgraph CC["Claude Code"]
+    subgraph CC["Coding agent · tested with Claude Code"]
         direction LR
-        skill["📘 benchmarking skill<br/>procedure · pass rule · report format"]
-        claude["🤖 Claude<br/>decides what to run"]
+        skill["📘 benchmarking skill / AGENTS.md<br/>procedure · pass rule · report format"]
+        claude["🤖 Agent<br/>decides what to run"]
     end
 
     subgraph H["🔒 Safety boundary: aiperf-harness"]
@@ -110,7 +112,7 @@ flowchart TB
 | ⑤ | AIPerf sends the workload to the endpoint and measures every request | your `harness.yaml` target |
 | ⑥ | Results land in a new run folder, marked `COMPLETED` only if the run fully succeeded | `benchmarks/<run_id>/` |
 | ⑦ | `get_summary` reads the run folder and returns the key metrics and evidence path through the MCP server; it refuses incomplete runs | [`scripts/summary.sh`](scripts/summary.sh), [`filters/summary.jq`](filters/summary.jq) |
-| ⑧ | Claude answers with the report (summary, results, limitations, evidence) and saves it | `reports/<time>-report.md` |
+| ⑧ | The agent answers with the report (summary, results, limitations, evidence) and saves it | `reports/<time>-report.md` |
 
 ### A sweep, step by step
 
@@ -118,7 +120,7 @@ flowchart TB
 sequenceDiagram
     autonumber
     actor You
-    participant C as Claude Code
+    participant C as Coding agent
     participant H as aiperf tools
     participant S as Model server
 
@@ -133,7 +135,7 @@ sequenceDiagram
             H-->>C: busy (wait, retry once)
         else accepted
             H->>S: AIPerf load test
-            H-->>C: run_id, completed / failed / timeout
+            H-->>C: run_id, completed / failed
             C->>H: get_summary(run_id)
             H-->>C: TTFT · ITL · tok/s · errors · evidence path
         end
@@ -142,14 +144,38 @@ sequenceDiagram
     C-->>You: report: Summary · Results · Limitations · Evidence
 ```
 
+## Works with your coding agent
+
+The harness is a standard **stdio MCP server**, so any agent that supports MCP can use the four tools. The rules the agent should follow are plain Markdown in [`AGENTS.md`](AGENTS.md), which many agents read automatically.
+
+| Agent | Status | What you get |
+|---|---|---|
+| **Claude Code** | ✅ tested | wizard registers the server (`.mcp.json`) · `benchmarking` skill · `/sweep` command · unattended `scripts/sweep.sh` |
+| Codex CLI, Gemini CLI, Cursor, VS Code / GitHub Copilot, other MCP clients | ⚠️ should work, not yet tested | the four tools; add the server to your agent's MCP config ([setup](docs/AGENTS-SETUP.md)) and use [`AGENTS.md`](AGENTS.md) and the [sweep prompt](prompts/sweep-all-models.md) |
+
+Tried it with another agent? Please open an issue or PR so this table can be updated.
+
+## MCP tools
+
+The agent gets exactly four tools, and nothing else: no shell, no file access, no way to change the config.
+
+| Tool | Arguments | Returns |
+|---|---|---|
+| `list_models` | — | the policy (concurrency levels, pass and stop limits), profile names, default target; then each approved model and whether the endpoint is serving it |
+| `run_benchmark` | `profile`, `concurrency`, `model`, `target`? | runs one benchmark and waits (time limit 30 min); returns `run_id` and `outcome`: `completed` · `failed` · `rejected` (with a reason) · `busy` |
+| `list_runs` | `limit`? (1–100, default 20) | recent runs, newest first, with their outcome |
+| `get_summary` | `run_id` | TTFT, ITL, request latency (mean and p95), output tok/s, output length, errors, the run record and the evidence path; refuses runs that didn't complete |
+
+Every argument passes **two checks**: format rules in the MCP server (blocks shell characters, path traversal and out-of-range numbers), then a check that the value exists in `harness.yaml`. Each tool also receives only an allow-listed set of environment variables. **[Full reference →](docs/MCP-TOOLS.md)**, with real outputs for every tool.
+
 ## Commands
 
 ```bash
-# In Claude Code (run `claude` in this folder)
+# In Claude Code (run `claude` in this folder); other agents: ask in plain language
 /sweep                          # every available model, smoke profile, every concurrency level
 /sweep baseline                 # the same with another profile
 /sweep qwen2.5:0.5b llama3      # only these models
-/sweep background               # run headless; you can close Claude
+/sweep background               # run headless (Claude Code); you can close the session
 /sweep status                   # progress of background sweeps and recent runs
 # …or just ask: "smoke test llama3 at concurrency 2", "show my last 5 runs",
 #   "which model stays under 500 ms TTFT at the highest throughput?"
@@ -157,7 +183,7 @@ sequenceDiagram
 # Setup
 ./quickstart.sh                 # interactive wizard (--yes for defaults, --no-install to only check)
 
-# Terminal, without Claude
+# Terminal, without an agent
 scripts/sweep.sh                # start an unattended sweep in the background
 scripts/status.sh               # RUNNING / DONE / FAILED and recent runs
 scripts/models.sh               # what's configured and whether it's served
@@ -171,7 +197,7 @@ scripts/summary.sh <run_id>     # key metrics for a completed run
 | | Step | How | Time |
 |---|---|---|---|
 | 1 | Set up | `./quickstart.sh`: installs everything, writes `harness.yaml`, runs a test | ~5 min |
-| 2 | Check what's runnable | `claude`, then "what models can I benchmark?" | seconds |
+| 2 | Check what's runnable | open your agent (`claude`), then "what models can I benchmark?" | seconds |
 | 3 | Sanity-check | "smoke test \<model\> at concurrency 1": 0% errors? output length close to the profile? | ~1 min |
 | 4 | Sweep | `/sweep` (or `/sweep background` and come back later) | 10–20 min |
 | 5 | Confirm | "repeat the best two settings 3× with the baseline profile, give medians" | 10–30 min |
@@ -194,7 +220,7 @@ claude                                # approve the "aiperf" MCP server the firs
 # Add a remote endpoint and compare
 #   harness.yaml → targets: prod-vllm: { url: https://…, api_key_env: VLLM_API_KEY, models: … }
 export VLLM_API_KEY=…
-claude
+claude                                # or your agent
 > /sweep baseline
 ```
 
@@ -226,12 +252,14 @@ Remote endpoints, API keys, new workloads and environment overrides are covered 
 - **[User guide](docs/USER-GUIDE.md)**: configuration, manual setup without the wizard, results and evidence, considerations, limitations, troubleshooting, uninstalling.
 - **[Benchmarking skill](.claude/skills/benchmarking/SKILL.md)**: the rules Claude follows: procedure, outcomes, metric meanings, pass rule, report format.
 - **[`/sweep` command](.claude/commands/sweep.md)** and the **[sweep prompt](prompts/sweep-all-models.md)** it shares with `scripts/sweep.sh`.
-- **[MCP tool definitions](mcp/tools.yaml)**: the four tools and their input rules.
+- **[MCP tools reference](docs/MCP-TOOLS.md)**: every tool's arguments, input rules, real example outputs, outcomes and environment; plus what is deliberately *not* exposed.
+- **[Agent setup](docs/AGENTS-SETUP.md)**: connecting Claude Code (tested) and other MCP-capable agents.
+- **[`AGENTS.md`](AGENTS.md)**: agent-neutral benchmarking rules.
 - **[Design notes](docs/AIPerf-Minimal-Harness.md)**: the original minimal-harness design and acceptance checks.
 
 ## Install
 
-**Prerequisites:** macOS or Linux, [Claude Code](https://claude.com/claude-code), and Homebrew (macOS) or apt/dnf (Linux). The wizard handles everything else and asks before each install:
+**Prerequisites:** macOS or Linux, an MCP-capable coding agent ([Claude Code](https://claude.com/claude-code) is tested and set up by the wizard; others are [configured by hand](docs/AGENTS-SETUP.md)), and Homebrew (macOS) or apt/dnf (Linux). The wizard handles everything else and asks before each install:
 
 | Installed by `quickstart.sh` | For |
 |---|---|
@@ -260,7 +288,7 @@ The Linux install paths and remote endpoints use the same code but haven't been 
 
 ## Tech
 
-Bash (works with macOS's 3.2) · [AIPerf](https://github.com/ai-dynamo/aiperf) · [MCPShell](https://github.com/inercia/MCPShell) (YAML-defined MCP tools with CEL checks) · Python + PyYAML (config loading and validation) · jq · [Claude Code](https://claude.com/claude-code) skills, slash commands and headless mode · [uv](https://docs.astral.sh/uv/).
+Bash (works with macOS's 3.2) · [AIPerf](https://github.com/ai-dynamo/aiperf) · [MCPShell](https://github.com/inercia/MCPShell) (YAML-defined MCP tools with CEL checks) · Python + PyYAML (config loading and validation) · jq · [MCP](https://modelcontextprotocol.io) for any agent · [Claude Code](https://claude.com/claude-code) skills, slash commands and headless mode · [uv](https://docs.astral.sh/uv/).
 
 ## License
 

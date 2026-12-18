@@ -1,0 +1,217 @@
+# MCP tools reference
+
+The `aiperf` MCP server is everything a coding agent can do with this harness. It is [MCPShell](https://github.com/inercia/MCPShell) running the definitions in [`mcp/tools.yaml`](../mcp/tools.yaml), over stdio. It exposes **four tools and nothing else**: no shell, no file access, no way to change the config.
+
+| Tool | Purpose | Arguments | Time limit |
+|---|---|---|---|
+| [`list_models`](#list_models) | What can be benchmarked, and the rules | none | 20 s |
+| [`run_benchmark`](#run_benchmark) | Run one benchmark and wait for it | `profile`, `concurrency`, `model`, `target`? | 30 min |
+| [`list_runs`](#list_runs) | Recent runs, newest first | `limit`? | 15 s |
+| [`get_summary`](#get_summary) | Key metrics for one completed run | `run_id` | 15 s |
+
+All outputs are JSON. A typical session is `list_models`, then `run_benchmark` (repeated), then `get_summary` for each run.
+
+---
+
+## How arguments are checked
+
+Every call passes two gates before anything runs.
+
+```text
+tool call ──► Gate 1: MCP rules (mcp/tools.yaml)        ──► Gate 2: config check (scripts/cfg.py) ──► script runs
+              format only: allowed characters, ranges       values only: must exist in harness.yaml
+              fail → tool error "blocked by constraints"    fail → {"outcome":"rejected","reason":…}
+```
+
+- **Gate 1** runs inside MCPShell and uses [CEL](https://cel.dev) expressions. It stops malformed input, such as shell characters, path traversal or absurd numbers, before a process starts.
+- **Gate 2** checks that the value is actually configured: a known target, a model approved for that target, a defined profile, and a concurrency in `policy.concurrency_levels`. The reason it returns tells the agent what to fix.
+- Arguments reach the scripts single-quoted, after Gate 1 has ruled out quotes and other special characters, so they can't be run as shell code.
+
+---
+
+## `list_models`
+
+**Call this first.** It returns the policy and the approved models, and checks which ones the endpoint actually serves.
+
+**Arguments:** none.
+
+**Returns:** JSON lines. The first line is the policy; then there is one line per approved model.
+
+```json
+{"policy": {"concurrency_levels": [1, 2, 4, 8], "ttft_p95_limit_ms": 500, "stop_ttft_p95_ms": 5000}, "profiles": ["baseline", "smoke"], "default_target": "local-ollama"}
+{"target": "local-ollama", "model": "qwen2.5:0.5b", "available": true}
+{"target": "local-ollama", "model": "llama3:latest", "available": true}
+```
+
+| Field | Meaning |
+|---|---|
+| `policy.concurrency_levels` | the only concurrency values `run_benchmark` accepts |
+| `policy.ttft_p95_limit_ms` | the pass rule: a run passes with 0% errors and TTFT p95 below this |
+| `policy.stop_ttft_p95_ms` | a sweep stops a model once TTFT p95 goes above this |
+| `profiles` | workload names for `run_benchmark` |
+| `available` | `true` if the endpoint lists the model at `/v1/models`, `false` if not, `null` if the endpoint couldn't be reached |
+
+---
+
+## `run_benchmark`
+
+Runs one bounded AIPerf benchmark and **waits for it to finish**: about 20–90 s for `smoke`, longer for big models or profiles.
+
+| Argument | Type | Required | Gate 1 (format) | Gate 2 (config) |
+|---|---|---|---|---|
+| `profile` | string | yes | `^[A-Za-z0-9_-]{1,40}$` | a name under `profiles:` |
+| `concurrency` | number | yes | 1 – 1024 | one of `policy.concurrency_levels` |
+| `model` | string | yes | `^[A-Za-z0-9][A-Za-z0-9._:/-]{0,120}$` | listed under the target's `models:` |
+| `target` | string | no (default: `default_target`) | empty, or `^[A-Za-z0-9][A-Za-z0-9._:/-]{0,60}$` | a name under `targets:` |
+
+**Returns** one JSON line:
+
+```json
+{"run_id":"20261218T175244Z-qwen2.5-0.5b-smoke-c1-eda3","outcome":"completed","exit_status":0,"target_alias":"local-ollama","model":"qwen2.5:0.5b","profile":"smoke","concurrency":1}
+```
+
+| `outcome` | When | What to do |
+|---|---|---|
+| `completed` | AIPerf exited cleanly **and** its results say complete and not cancelled. The run folder gets a `COMPLETED` marker. | Call `get_summary`. |
+| `failed` | AIPerf errored, reported an incomplete run, hit the profile's `max_runtime_sec`, or the target's API key variable isn't set (`reason` says so) | Exclude it from results; check `benchmarks/<run_id>/console.log`. |
+| `rejected` | Gate 2: the value isn't in `harness.yaml`. Nothing ran and no run folder was created. | Read `reason`, then pick a value from `list_models`. |
+| `busy` | Another benchmark holds the lock. Includes the other `run_id`. | Wait and retry; runs never overlap. |
+
+Real rejections:
+
+```json
+{"outcome": "rejected", "reason": "model 'gpt-9' is not approved for target 'local-ollama'"}
+{"outcome": "rejected", "reason": "concurrency not allowed; use one of [1, 2, 4, 8]"}
+```
+
+And a Gate 1 block (the call `profile="smoke;echo PWNED"`) comes back as a **tool error**, not JSON:
+
+```text
+command execution blocked by constraints:
+- Constraint 1: profile.matches('^[A-Za-z0-9_-]{1,40}$')
+```
+
+**What a run does:** it takes the lock and creates `benchmarks/<run_id>/` with `run.json`. It then runs `aiperf profile` with the model, URL, endpoint type, tokenizer, concurrency, request and warmup counts, ISL/OSL from the profile, `--streaming` if set, `max_tokens` if `send_max_tokens` is on, and the API key if configured. A watchdog kills AIPerf after `max_runtime_sec`. Finally it records the outcome and releases the lock. A lock left by a crashed run is cleared automatically on the next call.
+
+**Run ID format:** `<UTC time>-<model slug>-<profile>-c<concurrency>-<4 hex>`, for example `20261218T175244Z-qwen2.5-0.5b-smoke-c1-eda3`.
+
+---
+
+## `list_runs`
+
+| Argument | Type | Default | Rule |
+|---|---|---|---|
+| `limit` | number | 20 | 1 – 100 |
+
+**Returns:** one JSON line per run, newest first, including failed runs:
+
+```json
+{"run_id":"20261218T175244Z-qwen2.5-0.5b-smoke-c1-eda3","target":"local-ollama","model":"qwen2.5:0.5b","profile":"smoke","concurrency":1,"outcome":"completed","started":"2026-12-18T17:52:44Z"}
+{"run_id":"20261218T163131Z-llama3-latest-smoke-c4-8371","target":"local-ollama","model":"llama3:latest","profile":"smoke","concurrency":4,"outcome":"completed","started":"2026-12-18T16:31:31Z"}
+```
+
+Use it to find run IDs. The agent rules ([`AGENTS.md`](../AGENTS.md) and the skill) say never to make one up, and Gate 1 rejects anything that isn't in the run ID format.
+
+---
+
+## `get_summary`
+
+| Argument | Type | Rule |
+|---|---|---|
+| `run_id` | string | `^[0-9]{8}T[0-9]{6}Z-[a-z0-9.-]+-c[0-9]+-[0-9a-f]{4}$` (this also blocks paths like `../../etc`) |
+
+**Returns** for a completed run: the run record, the selected metrics and the evidence path. This is a real example, trimmed:
+
+```json
+{
+  "run": {
+    "run_id": "20261218T175244Z-qwen2.5-0.5b-smoke-c1-eda3",
+    "target_alias": "local-ollama", "model": "qwen2.5:0.5b", "tokenizer": "Qwen/Qwen2.5-0.5B-Instruct",
+    "profile": "smoke", "profile_settings": {"isl": 128, "osl": 64, "requests": 20, "warmup_requests": 2, "max_runtime_sec": 240},
+    "concurrency": 1, "aiperf_version": "0.15.0",
+    "started": "2026-12-18T17:52:44Z", "ended": "2026-12-18T17:53:03Z", "exit_status": 0, "outcome": "completed"
+  },
+  "metrics": {
+    "is_complete": true, "was_cancelled": false,
+    "requests_completed": 20, "request_error_rate_pct": 0, "error_summary": [],
+    "ttft_ms":                {"value": 104.14, "p95": 107.31, "unit": "ms"},
+    "itl_ms":                 {"value": 6.20,   "p95": 6.52,   "unit": "ms"},
+    "request_latency_ms":     {"value": 462.31, "p95": 515.31, "unit": "ms"},
+    "output_tokens_per_sec":  {"value": 126.21, "p95": null,   "unit": "tokens/sec"},
+    "request_throughput":     {"value": 2.15,   "p95": null,   "unit": "requests/sec"},
+    "output_sequence_length": {"value": 58.65,  "p95": 64,     "unit": "tokens"},
+    "benchmark_duration_sec": 9.29
+  },
+  "evidence_path": "/path/to/aiperf-harness/benchmarks/20261218T175244Z-qwen2.5-0.5b-smoke-c1-eda3/profile_export_aiperf.json"
+}
+```
+
+| Metric | Meaning | Notes |
+|---|---|---|
+| `ttft_ms` | time to first token | `value` is the mean; use `p95` for decisions |
+| `itl_ms` | inter-token latency | flat while TTFT rises means the server is queueing requests |
+| `request_latency_ms` | full request time | |
+| `output_tokens_per_sec` | total generation throughput, all streams | per-user speed ≈ value ÷ concurrency |
+| `request_throughput` | completed requests per second | |
+| `output_sequence_length` | tokens generated per response | far above the profile's `osl` means the server ignored the limit |
+| `request_error_rate_pct`, `error_summary` | failures | must be 0 to pass |
+| `is_complete`, `was_cancelled` | AIPerf's own completion flags | |
+
+`null` means **unavailable, never zero**. Which metrics are returned is set in [`filters/summary.jq`](../filters/summary.jq); the full set is in the evidence file.
+
+For a run **without** `COMPLETED`, it returns a note instead of metrics:
+
+```json
+{"run_id":"…","outcome":"failed","note":"not completed; exclude from recommendations"}
+```
+
+---
+
+## What the server deliberately does not expose
+
+| Not exposed | Why |
+|---|---|
+| Free-form AIPerf flags or commands | keeps runs comparable and blocks injection; add a profile instead |
+| Editing `harness.yaml` | what may run is your decision, not the agent's |
+| Reading or deleting run files | evidence is append-only; the agent sees results only through `get_summary` (the optional `benchfs` server is separate) |
+| Running in parallel | concurrent benchmarks distort each other |
+| Your environment | each tool receives only the variables in its `env:` list (below) |
+
+## Environment passed to tools
+
+MCPShell passes only these variables; everything else in your shell is hidden from the scripts.
+
+| Tool | Variables |
+|---|---|
+| all | `HARNESS_ROOT`, `AIPERF_HARNESS_CONFIG` |
+| `run_benchmark`, `list_runs`, `get_summary` | `AIPERF_HARNESS_DATA_DIR` |
+| `run_benchmark` | `HOME` (tokenizer cache), `HF_TOKEN`, `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `NGC_API_KEY` |
+
+If a target's `api_key_env` uses another variable name, add it to `run_benchmark`'s `env:` list in `mcp/tools.yaml`. Otherwise the run fails with "env var … is not set".
+
+## Using the server
+
+Any stdio MCP client can run it. **Claude Code is tested**, and the wizard sets it up. For other agents (Codex CLI, Gemini CLI, Cursor, VS Code / Copilot and others), see [agent setup](AGENTS-SETUP.md).
+
+The server command, for any client:
+
+```bash
+/path/to/aiperf-harness/bin/MCPShell mcp --log-level error --tools /path/to/aiperf-harness/mcp/tools.yaml
+# with env HARNESS_ROOT=/path/to/aiperf-harness
+```
+
+**Test a tool without any client:**
+
+```bash
+export HARNESS_ROOT="$PWD"
+bin/MCPShell exe --log-level error --tools mcp/tools.yaml list_models
+bin/MCPShell exe --log-level error --tools mcp/tools.yaml run_benchmark profile=smoke concurrency=1 model=qwen2.5:0.5b
+bin/MCPShell exe --log-level error --tools mcp/tools.yaml get_summary run_id=<run_id>
+```
+
+## Adding or changing a tool
+
+1. Add the tool to `mcp/tools.yaml`: description, `params`, CEL `constraints` for every parameter, `run.timeout`, a minimal `env:` list, and a `command` that calls a script with single-quoted `{{ .param }}` values.
+2. In the script, check values against the config (`cfg` in `scripts/_lib.sh`). Print JSON and **exit 0** even on errors: MCPShell hides output from commands that exit non-zero, so the agent would only see the exit code.
+3. Test it with `bin/MCPShell exe`, including bad input.
+4. Add it to the `--allowedTools` list in `scripts/sweep.sh` and in `.claude/commands/sweep.md`, and describe it in the [benchmarking skill](../.claude/skills/benchmarking/SKILL.md).

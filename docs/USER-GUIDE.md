@@ -67,7 +67,7 @@ policy:
         tokenizer: unsloth/Meta-Llama-3.1-8B-Instruct
 ```
 
-Then ask Claude to "benchmark prod-vllm", or set `default_target: prod-vllm`.
+Then ask your agent to "benchmark prod-vllm", or set `default_target: prod-vllm`.
 
 **Add a workload:** add an entry under `profiles:`. For example, `long-context: {isl: 4096, osl: 256, requests: 30, warmup_requests: 3, max_runtime_sec: 900}`.
 
@@ -120,7 +120,7 @@ reports/
 | Output tokens/sec | total generation throughput across all concurrent requests |
 | Error rate | percentage of failed requests; must be 0 to pass |
 
-There is no database. To compare runs, ask Claude, read `profile_export_aiperf.json` with `jq`, or run AIPerf's own `aiperf plot` on run folders. `reports/dashboard/build_rows.py` turns runs into a JSON table for charts.
+There is no database. To compare runs, ask your agent, read `profile_export_aiperf.json` with `jq`, or run AIPerf's own `aiperf plot` on run folders. `reports/dashboard/build_rows.py` turns runs into a JSON table for charts.
 
 ## Detailed setup (without the wizard)
 
@@ -147,12 +147,12 @@ curl -s localhost:11434/v1/models | jq
 cp harness.example.yaml harness.yaml   # edit endpoints, models, tokenizers
 .venv/bin/python -I scripts/cfg.py check
 
-# 6. Try a run without Claude
+# 6. Try a run without an agent
 scripts/run.sh smoke 1 qwen2.5:0.5b
 scripts/summary.sh "$(scripts/list.sh 1 | jq -r .run_id)"
 ```
 
-**Register with Claude Code.** Create `.mcp.json` in this folder, replacing the absolute paths:
+**Register with Claude Code** (other agents: see [agent setup](AGENTS-SETUP.md)). Create `.mcp.json` in this folder, replacing the absolute paths:
 
 ```json
 {
@@ -169,7 +169,7 @@ scripts/summary.sh "$(scripts/list.sh 1 | jq -r .run_id)"
 
 To use it from any folder, run `claude mcp add -s user aiperf ...` with the same command and arguments.
 
-**Test a tool without Claude:**
+**Test a tool without an agent:**
 
 ```bash
 bin/MCPShell exe --tools mcp/tools.yaml list_models
@@ -205,15 +205,15 @@ The wizard can add the filesystem MCP server (`benchfs`), pointed at your data f
 
 **Security**
 
-- Claude cannot run arbitrary commands through this server. It can only pick from names defined in `harness.yaml`, and every value is checked twice (the MCP rules, then the config).
+- The agent cannot run arbitrary commands through this server. It can only pick from names defined in `harness.yaml`, and every value is checked twice (the MCP rules, then the config).
 - API keys stay out of the config; only the variable *name* is stored. AIPerf receives the key as a command-line argument, though, so other users on the same machine could see it in the process list. Use a dedicated machine for keyed endpoints.
-- `sweep.sh` runs Claude headless with only the four aiperf tools allowed.
+- `sweep.sh` runs Claude Code headless with only the four aiperf tools allowed.
 - Benchmarks put real load on the endpoint. Don't point this at shared production servers without agreement.
 
 **Cost and time**
 
 - A `smoke` run takes about 20–90 s; a full four-level sweep of two models takes about 10–15 minutes locally.
-- Unattended sweeps use Claude Code tokens; a two-model sweep is a few dozen tool calls.
+- Agent sessions and unattended sweeps use model tokens; a two-model sweep is a few dozen tool calls.
 
 ## Limitations
 
@@ -230,7 +230,7 @@ The wizard can add the filesystem MCP server (`benchfs`), pointed at your data f
 
 | Symptom | Fix |
 |---|---|
-| Claude doesn't show the aiperf tools | Run `claude` *in this folder* and approve the server; check with `/mcp`. Make sure `.mcp.json` has absolute paths. |
+| The agent doesn't show the aiperf tools | Claude Code: run `claude` *in this folder*, approve the server, check with `/mcp`. Other agents: check their MCP config ([agent setup](AGENTS-SETUP.md)). Paths must be absolute. |
 | `{"outcome":"rejected", ...}` | The value isn't in `harness.yaml`; the reason says which. Run `scripts/models.sh` to see what's allowed. |
 | `{"outcome":"busy"}` | Another benchmark is running. Wait, or check `scripts/status.sh`. A lock left by a crashed run is cleared automatically. |
 | Model shows `available: false` | The endpoint doesn't serve that name. Run `ollama list`, or `curl <url>/v1/models`. |
@@ -247,12 +247,7 @@ Wizard logs are in `quickstart.log`.
 
 ### MCP tools
 
-| Tool | Arguments | Returns |
-|---|---|---|
-| `list_models` | — | first line: policy, profiles and default target; then one line per model with its target and whether it's served |
-| `run_benchmark` | `profile`, `concurrency`, `model`, `target` (optional) | `run_id`, `outcome` (`completed` / `failed` / `timeout` / `rejected` / `busy`) and settings |
-| `list_runs` | `limit` (1–100) | recent runs, newest first |
-| `get_summary` | `run_id` | key metrics, run record and evidence path; refuses runs without `COMPLETED` |
+See the [MCP tools reference](MCP-TOOLS.md): parameters, input rules, example outputs, outcomes, timeouts and environment.
 
 ### Project layout
 

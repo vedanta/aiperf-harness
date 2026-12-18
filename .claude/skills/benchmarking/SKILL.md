@@ -32,9 +32,9 @@ This repo exposes AIPerf through four MCP tools on the `aiperf` server. Everythi
 | `outcome` | Meaning | Do |
 |---|---|---|
 | `completed` | Run finished cleanly | Call `get_summary`. |
-| `rejected` | Input not allowed by `harness.yaml` | Read `reason`; fix the argument from `list_models`. If the user wants a new model, target or profile, offer to add it to `harness.yaml` (ask first). |
+| `rejected` | Input not allowed by `harness.yaml` (or a tool error saying "blocked by constraints": the argument's format was invalid) | Read `reason`; fix the argument from `list_models`. If the user wants a new model, target or profile, offer to add it to `harness.yaml` (ask first). |
 | `busy` | Another benchmark is running | Call `list_runs`, wait, retry once. Don't run in parallel. |
-| `failed` / `timeout` | Run didn't complete | Exclude it from results; report it with its run ID. Point the user to `benchmarks/<run_id>/console.log`. Don't retry more than once. |
+| `failed` | Run didn't complete (error, AIPerf reported it incomplete, or it hit the profile's time limit) | Exclude it from results; report it with its run ID. Point the user to `benchmarks/<run_id>/console.log`. Don't retry more than once. |
 
 `get_summary` refusing a run means it has no `COMPLETED` marker — treat it as excluded, not as zero.
 
