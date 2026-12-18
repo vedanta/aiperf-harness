@@ -115,7 +115,7 @@ Give it the command, arguments and environment from the table at the top. Then s
 
 ## Check that it works
 
-In any agent, ask **"Run a preflight check"**. It should call `preflight` and report `ready to benchmark`. Then ask **"What models does the endpoint serve?"** (`endpoint_info`). Then ask for one smoke run at concurrency 1 and check that a new folder appears in `benchmarks/`.
+In any agent, ask **"Run a preflight check"**. It should call `preflight` and report `ready to benchmark`. Then ask **"What models does the endpoint serve?"** (`endpoint_info`) and **"Show me the model cards"** (`model_card`). Then ask for one smoke run at concurrency 1 and check that a new folder appears in `benchmarks/`.
 
 Without any agent, the same tools can be run directly:
 
@@ -127,6 +127,6 @@ HARNESS_ROOT="$PWD" bin/MCPShell exe --log-level error --tools mcp/tools.yaml li
 
 - Allow only the seven `aiperf` tools for unattended runs. Most agents have an allow-list or an approval mode.
 - The server never gives the agent a shell, but your agent may have its own shell tool. For benchmarking sessions, consider turning that off or requiring approval for it.
-- API keys are read from environment variables named in `harness.yaml`. Make sure the agent's MCP config passes them through (`env`), and add their names to `run_benchmark`'s `env:` list in `mcp/tools.yaml`.
+- API keys are read from environment variables named in `harness.yaml`. Make sure the agent's MCP config passes them through (`env`), and add any name other than `OPENAI_API_KEY`, `NVIDIA_API_KEY` or `NGC_API_KEY` to the `env:` lists of `preflight`, `endpoint_info`, `model_card` and `run_benchmark` in `mcp/tools.yaml`.
 
 Tested another agent? Please open an issue or PR with what worked, so the status table can be updated.

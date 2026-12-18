@@ -128,6 +128,9 @@ benchmarks/
 reports/
   20261218T161116Z-report.md     # report from a sweep
   20261218T161116Z.log / .pid    # sweep log and process id
+  model-cards/                   # Markdown model cards (model_card save=true, or scripts/card.sh --all --save)
+    README.md                    # index of all cards
+    local-ollama--qwen2.5-0.5b.md
 ```
 
 **Key metrics** (`scripts/summary.sh` returns these; units are included):
@@ -139,6 +142,8 @@ reports/
 | Request latency | total time per request |
 | Output tokens/sec | total generation throughput across all concurrent requests |
 | Error rate | percentage of failed requests; must be 0 to pass |
+
+**Model cards** sum up each model in one place: what the server reports (architecture, parameters, quantization, context length, license, memory), public Hugging Face metadata, and its benchmark history, with medians, ranges, pass/fail and the best qualifying setting. Only completed runs are used; runs that ignored the output length or used older profile settings are left out and counted. Ask for "model cards for all models", type `/model-card`, or run `scripts/card.sh <model>`.
 
 There is no database. To compare runs, ask your agent, read `profile_export_aiperf.json` with `jq`, or run AIPerf's own `aiperf plot` on run folders. `reports/dashboard/build_rows.py` turns runs into a JSON table for charts.
 
@@ -167,7 +172,8 @@ curl -s localhost:11434/v1/models | jq
 cp harness.example.yaml harness.yaml   # edit endpoints, models, tokenizers
 .venv/bin/python -I scripts/cfg.py check
 
-# 6. Try a run without an agent
+# 6. Check everything, then try a run without an agent
+scripts/preflight.sh                  # endpoint, API key, models, tokenizers, a 1-token request
 scripts/run.sh smoke 1 qwen2.5:0.5b
 scripts/summary.sh "$(scripts/list.sh 1 | jq -r .run_id)"
 ```
@@ -193,6 +199,8 @@ To use it from any folder, run `claude mcp add -s user aiperf ...` with the same
 
 ```bash
 bin/MCPShell exe --tools mcp/tools.yaml list_models
+bin/MCPShell exe --tools mcp/tools.yaml preflight quick=true
+bin/MCPShell exe --tools mcp/tools.yaml model_card model=qwen2.5:0.5b
 bin/MCPShell exe --tools mcp/tools.yaml run_benchmark profile=smoke concurrency=1 model=qwen2.5:0.5b
 ```
 
@@ -256,9 +264,11 @@ The wizard can add the filesystem MCP server (`benchfs`), pointed at your data f
 | The agent doesn't show the aiperf tools | Claude Code: run `claude` *in this folder*, approve the server, check with `/mcp`. Other agents: check their MCP config ([agent setup](AGENTS-SETUP.md)). Paths must be absolute. |
 | `{"outcome":"rejected", ...}` | The value isn't in `harness.yaml`; the reason says which. Run `scripts/models.sh` to see what's allowed. |
 | `{"outcome":"busy"}` | Another benchmark is running. Wait, or check `scripts/status.sh`. A lock left by a crashed run is cleared automatically. |
-| Model shows `available: false` | The endpoint doesn't serve that name. Run `ollama list`, or `curl <url>/v1/models`. |
-| Tokenizer fails to load | It may be gated (set `HF_TOKEN` or use a mirror), misspelt or private. |
-| Run `failed` or `timeout` | Read `benchmarks/<run_id>/console.log` and `logs/aiperf.log`. Raise `max_runtime_sec` for slow models. |
+| Model shows `available: false` | The endpoint doesn't serve that name. Run `scripts/endpoint.sh` to see what it does serve (or `ollama list`), then pull the model or fix the name. |
+| Tokenizer fails to load | It may be gated (set `HF_TOKEN` or use a mirror), misspelt or private. `scripts/preflight.sh` tests each one. |
+| HTTP 401/403 from the endpoint | The key reached the server but was refused. Check the value of the `api_key_env` variable and see [protected endpoints](#protected-endpoints-api-keys-and-tokens). |
+| First run of a model is much slower | The model was loading into memory. `scripts/endpoint.sh` shows what's loaded; the preflight 1-token request warms it up. |
+| Run `failed` (including hitting the time limit) | Read `benchmarks/<run_id>/console.log` and `logs/aiperf.log`. Raise `max_runtime_sec` for slow models. |
 | Sweep shows `FAILED` | Read `reports/<timestamp>.log`; usually Claude Code isn't logged in, or `.mcp.json` is missing. |
 | Ollama not answering | Run `brew services start ollama` or `ollama serve`, then `curl localhost:11434/api/tags`. |
 | Output far longer than `osl` | Set `send_max_tokens: true` for that target. |
@@ -278,11 +288,12 @@ See the [MCP tools reference](MCP-TOOLS.md): parameters, input rules, example ou
 quickstart.sh              setup wizard
 harness.example.yaml       example config (harness.yaml is yours, git-ignored)
 mcp/tools.yaml             MCP tool definitions and input rules
-scripts/                   cfg.py (config loader/validator), run, list, summary, models, sweep, status
+scripts/                   cfg.py (config loader/validator), run, list, summary, models, sweep, status,
+                           preflight (readiness check), endpoint (what servers offer), card (model cards)
 .claude/skills/benchmarking/  Claude Code skill: procedure, metrics, reporting rules
-.claude/commands/sweep.md  the /sweep command
+.claude/commands/          /sweep, /preflight, /models, /model-card
 filters/summary.jq         which metrics get_summary returns
-prompts/                   prompts for unattended sweeps
+prompts/                   agent-neutral prompts: sweep, preflight, endpoint models, model cards
 reports/dashboard/         turns runs into chart data
 docs/                      design notes
 ```

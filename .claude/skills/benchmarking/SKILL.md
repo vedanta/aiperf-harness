@@ -23,6 +23,7 @@ This repo exposes AIPerf through seven MCP tools on the `aiperf` server. Everyth
 
 1. Call `list_models` first, every session. Use only the names, targets, profiles and concurrency levels it returns. Skip models with `available: false` and say so.
    Before the first benchmark of a session, call `preflight` with `quick: true`. If `ok` is false, report each failing check with its `hint` and don't benchmark until it's fixed. When a run fails or a model is unavailable, call the full `preflight` (or `endpoint_info`) to find out why.
+   For questions about a model ("tell me about X", "compare the models", "what's X's best setting so far?") call `model_card` instead of benchmarking. Its history uses completed runs only, but a point with fewer than 3 runs is still not a firm result.
 2. Pick the workload:
    - Quick check or first look: profile `smoke`.
    - Anything someone will act on: `baseline`, and repeat each point at least 3 times; report the median and the range.
@@ -68,3 +69,12 @@ Round sensibly (ms to whole numbers, tok/s to one decimal). Don't present a sing
 
 - `/sweep` runs a full sweep of every available model in this session.
 - `/sweep background` (or `scripts/sweep.sh` in a terminal) runs it headless; progress via `scripts/status.sh`, report in `reports/<timestamp>-report.md`.
+
+## Commands and prompts
+
+| Claude Code | Any agent (prompt) | Does |
+|---|---|---|
+| `/preflight [quick] [target]` | [`prompts/preflight.md`](../../../prompts/preflight.md) | readiness check; reports each failure with its fix |
+| `/models [target]` | [`prompts/endpoint-models.md`](../../../prompts/endpoint-models.md) | every model the endpoint serves, with details |
+| `/model-card [model] [target] [save]` | [`prompts/model-cards.md`](../../../prompts/model-cards.md) | model cards and a comparison |
+| `/sweep [profile] [models] [background]` | [`prompts/sweep-all-models.md`](../../../prompts/sweep-all-models.md) | full sweep and report |

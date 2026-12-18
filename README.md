@@ -107,8 +107,8 @@ The harness is a standard **stdio MCP server**, so any agent that supports MCP c
 
 | Agent | Status | What you get |
 |---|---|---|
-| **Claude Code** | ✅ tested | wizard registers the server (`.mcp.json`) · `benchmarking` skill · `/sweep` command · unattended `scripts/sweep.sh` |
-| Codex CLI, Gemini CLI, Cursor, VS Code / GitHub Copilot, other MCP clients | ⚠️ should work, not yet tested | the seven tools; add the server to your agent's MCP config ([setup](docs/AGENTS-SETUP.md)) and use [`AGENTS.md`](AGENTS.md) and the [sweep prompt](prompts/sweep-all-models.md) |
+| **Claude Code** | ✅ tested | wizard registers the server (`.mcp.json`) · `benchmarking` skill · `/sweep`, `/preflight`, `/models`, `/model-card` commands · unattended `scripts/sweep.sh` |
+| Codex CLI, Gemini CLI, Cursor, VS Code / GitHub Copilot, other MCP clients | ⚠️ should work, not yet tested | the seven tools; add the server to your agent's MCP config ([setup](docs/AGENTS-SETUP.md)) and use [`AGENTS.md`](AGENTS.md) and the [prompts](prompts/) |
 
 Tried it with another agent? Please open an issue or PR so this table can be updated.
 
@@ -188,7 +188,8 @@ More, grouped by task: **[sample prompts](docs/SAMPLE-PROMPTS.md)**.
 | 4 | Sweep | `/sweep` (or `/sweep background` and come back later) | 10–20 min |
 | 5 | Confirm | "repeat the best two settings 3× with the baseline profile, give medians" | 10–30 min |
 | 6 | Check the evidence | open the report; compare a number with `benchmarks/<run_id>/profile_export_aiperf.json` | 5 min |
-| 7 | Change one thing, repeat | add a model, endpoint or profile in `harness.yaml`, then go back to step 2 | — |
+| 7 | Sum up | `/model-card save`: one card per model with its best setting and evidence run, in `reports/model-cards/` | ~30 s |
+| 8 | Change one thing, repeat | add a model, endpoint or profile in `harness.yaml`, then go back to step 2 | — |
 
 ## Example end-to-end flow
 
@@ -199,9 +200,12 @@ git clone https://github.com/vedanta/aiperf-harness && cd aiperf-harness
 
 # Benchmark
 claude                                # approve the "aiperf" MCP server the first time
-> what models can I benchmark?
+> /preflight
+> /models                             # what the endpoint serves
 > /sweep
 #   → reports/20261218T162723Z-report.md
+> /model-card save
+#   → reports/model-cards/README.md
 
 # Add a remote endpoint and compare
 #   harness.yaml → targets: prod-vllm: { url: https://…, api_key_env: VLLM_API_KEY, models: … }
@@ -237,7 +241,7 @@ Remote endpoints, API keys, new workloads and environment overrides are covered 
 
 - **[User guide](docs/USER-GUIDE.md)**: configuration, manual setup without the wizard, results and evidence, considerations, limitations, troubleshooting, uninstalling.
 - **[Benchmarking skill](.claude/skills/benchmarking/SKILL.md)**: the rules Claude follows: procedure, outcomes, metric meanings, pass rule, report format.
-- **[`/sweep` command](.claude/commands/sweep.md)** and the **[sweep prompt](prompts/sweep-all-models.md)** it shares with `scripts/sweep.sh`.
+- **Claude Code commands**: [`/sweep`](.claude/commands/sweep.md), [`/preflight`](.claude/commands/preflight.md), [`/models`](.claude/commands/models.md) and [`/model-card`](.claude/commands/model-card.md). Each one wraps an agent-neutral prompt in [`prompts/`](prompts/) that any agent can use; the sweep prompt is shared with `scripts/sweep.sh`.
 - **[MCP tools reference](docs/MCP-TOOLS.md)**: every tool's arguments, input rules, real example outputs, outcomes and environment; plus what is deliberately *not* exposed.
 - **[Sample prompts](docs/SAMPLE-PROMPTS.md)**: what to ask, grouped by task.
 - **[Agent setup](docs/AGENTS-SETUP.md)**: connecting Claude Code (tested) and other MCP-capable agents.
