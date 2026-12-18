@@ -1,7 +1,7 @@
 <h1 align="center">aiperf-harness</h1>
 
 <p align="center">
-  <img src="images/architecture.png" width="900" alt="aiperf-harness architecture. You prompt a coding agent (Claude Code tested, or any MCP agent) guided by the benchmarking skill. The agent calls the aiperf-harness MCP server (MCPShell, 4 tools) inside a safety boundary; Validate &amp; run checks arguments against harness.yaml, takes a lock and applies a time limit, then runs AIPerf, which load-tests an OpenAI-compatible /v1 API (Ollama, vLLM, NVIDIA NIM, SGLang or a hosted API) over HTTP. Run artifacts are written to disk and a jq summary returns to the agent, which writes a Markdown report.">
+  <img src="images/architecture.png" width="900" alt="aiperf-harness architecture. You prompt a coding agent (Claude Code tested, or any MCP agent) guided by the benchmarking skill. The agent calls the aiperf-harness MCP server (MCPShell, 6 tools) inside a safety boundary; Validate &amp; run checks arguments against harness.yaml, takes a lock and applies a time limit, then runs AIPerf, which load-tests an OpenAI-compatible /v1 API (Ollama, vLLM, NVIDIA NIM, SGLang or a hosted API) over HTTP. Run artifacts are written to disk and a jq summary returns to the agent, which writes a Markdown report.">
 </p>
 
 <p align="center">
@@ -44,7 +44,7 @@ A real sweep of two local models, written by the agent (Claude Code) from the me
 
 ## What it is not
 
-It is **not** a load generator; AIPerf does the measuring. It is **not** a monitoring system or a public leaderboard. It does **not** give the agent a shell: the agent can only call four tools, with names and values taken from your config. It is a thin, auditable layer that makes benchmarking something you can ask for.
+It is **not** a load generator; AIPerf does the measuring. It is **not** a monitoring system or a public leaderboard. It does **not** give the agent a shell: the agent can only call six tools, with names and values taken from your config. It is a thin, auditable layer that makes benchmarking something you can ask for.
 
 ## How it works
 
@@ -62,7 +62,7 @@ The diagram at the top shows the whole system. Each box maps to a file you can r
 |---|---|---|
 | You, Coding agent | You ask in chat, type `/sweep`, or start `scripts/sweep.sh`; the agent decides what to run | [`.claude/commands/sweep.md`](.claude/commands/sweep.md) |
 | Benchmarking skill | The agent's rules: procedure, outcomes, metric meanings, pass rule, report format | [`SKILL.md`](.claude/skills/benchmarking/SKILL.md), [`AGENTS.md`](AGENTS.md) |
-| MCP server | Exposes four tools (`list_models`, `run_benchmark`, `list_runs`, `get_summary`) and rejects malformed arguments before any script runs | [`mcp/tools.yaml`](mcp/tools.yaml) |
+| MCP server | Exposes six tools (`list_models`, `preflight`, `endpoint_info`, `run_benchmark`, `list_runs`, `get_summary`) and rejects malformed arguments before any script runs | [`mcp/tools.yaml`](mcp/tools.yaml) |
 | Validate & run | Checks values against `harness.yaml`, takes the run lock, builds the AIPerf command and enforces the time limit | [`scripts/run.sh`](scripts/run.sh), [`scripts/cfg.py`](scripts/cfg.py) |
 | harness.yaml | What may run: targets, models, profiles, concurrency levels, the pass rule | [`harness.example.yaml`](harness.example.yaml) |
 | AIPerf | Sends the workload to the endpoint over HTTP and measures every request | [AIPerf](https://github.com/ai-dynamo/aiperf) |
@@ -103,22 +103,24 @@ sequenceDiagram
 
 ## Works with your coding agent
 
-The harness is a standard **stdio MCP server**, so any agent that supports MCP can use the four tools. The rules the agent should follow are plain Markdown in [`AGENTS.md`](AGENTS.md), which many agents read automatically.
+The harness is a standard **stdio MCP server**, so any agent that supports MCP can use the six tools. The rules the agent should follow are plain Markdown in [`AGENTS.md`](AGENTS.md), which many agents read automatically.
 
 | Agent | Status | What you get |
 |---|---|---|
 | **Claude Code** | ✅ tested | wizard registers the server (`.mcp.json`) · `benchmarking` skill · `/sweep` command · unattended `scripts/sweep.sh` |
-| Codex CLI, Gemini CLI, Cursor, VS Code / GitHub Copilot, other MCP clients | ⚠️ should work, not yet tested | the four tools; add the server to your agent's MCP config ([setup](docs/AGENTS-SETUP.md)) and use [`AGENTS.md`](AGENTS.md) and the [sweep prompt](prompts/sweep-all-models.md) |
+| Codex CLI, Gemini CLI, Cursor, VS Code / GitHub Copilot, other MCP clients | ⚠️ should work, not yet tested | the six tools; add the server to your agent's MCP config ([setup](docs/AGENTS-SETUP.md)) and use [`AGENTS.md`](AGENTS.md) and the [sweep prompt](prompts/sweep-all-models.md) |
 
 Tried it with another agent? Please open an issue or PR so this table can be updated.
 
 ## MCP tools
 
-The agent gets exactly four tools, and nothing else: no shell, no file access, no way to change the config.
+The agent gets exactly six tools, and nothing else: no shell, no file access, no way to change the config.
 
 | Tool | Arguments | Returns |
 |---|---|---|
 | `list_models` | — | the policy (concurrency levels, pass and stop limits), profile names, default target; then each approved model and whether the endpoint is serving it |
+| `preflight` | `target`?, `quick`? | is everything ready? Config, AIPerf, folders, lock; per target the API key and endpoint; per model served, tokenizer and a 1-token request. Each failing check comes with its fix |
+| `endpoint_info` | `target`? | every model the server offers (not only configured ones): parameters, quantization, size, context length, loaded in memory; which are configured; server version |
 | `run_benchmark` | `profile`, `concurrency`, `model`, `target`? | runs one benchmark and waits (time limit 30 min); returns `run_id` and `outcome`: `completed` · `failed` · `rejected` (with a reason) · `busy` |
 | `list_runs` | `limit`? (1–100, default 20) | recent runs, newest first, with their outcome |
 | `get_summary` | `run_id` | TTFT, ITL, request latency (mean and p95), output tok/s, output length, errors, the run record and the evidence path; refuses runs that didn't complete |
@@ -134,6 +136,8 @@ Every argument passes **two checks**: format rules in the MCP server (blocks she
 /sweep qwen2.5:0.5b llama3      # only these models
 /sweep background               # run headless (Claude Code); you can close the session
 /sweep status                   # progress of background sweeps and recent runs
+/preflight                      # is everything ready? fixes for anything that isn't
+/models                         # every model the endpoint serves, with details
 # …or just ask: "smoke test llama3 at concurrency 2", "show my last 5 runs",
 #   "which model stays under 500 ms TTFT at the highest throughput?"
 
@@ -143,6 +147,8 @@ Every argument passes **two checks**: format rules in the MCP server (blocks she
 # Terminal, without an agent
 scripts/sweep.sh                # start an unattended sweep in the background
 scripts/status.sh               # RUNNING / DONE / FAILED and recent runs
+scripts/preflight.sh            # readiness check (--quick: no load on the server; exits 1 on failure)
+scripts/endpoint.sh             # every model each endpoint serves, with details
 scripts/models.sh               # what's configured and whether it's served
 scripts/run.sh smoke 1 qwen2.5:0.5b    # one benchmark: profile, concurrency, model [, target]
 scripts/list.sh 10              # last 10 runs
@@ -155,7 +161,8 @@ Ask in plain language. These work in any MCP-capable agent:
 
 | Goal | Try |
 |---|---|
-| Get oriented | "What models can I benchmark, and are they being served right now?" |
+| Preflight | "Run a preflight check and tell me what to fix." |
+| Get oriented | "What models does the endpoint serve, and which can I benchmark?" |
 | Quick check | "Smoke test qwen2.5:0.5b at concurrency 1 and tell me if it passes." |
 | Full sweep | `/sweep` (Claude Code), or "Benchmark every available model at every concurrency level and write a report." |
 | Compare | "Compare my models at concurrency 1: TTFT p95, ITL, tok/s and errors in one table." |
@@ -172,8 +179,8 @@ More, grouped by task: **[sample prompts](docs/SAMPLE-PROMPTS.md)**.
 
 | | Step | How | Time |
 |---|---|---|---|
-| 1 | Set up | `./quickstart.sh`: installs everything, writes `harness.yaml`, runs a test | ~5 min |
-| 2 | Check what's runnable | open your agent (`claude`), then "what models can I benchmark?" | seconds |
+| 1 | Set up | `./quickstart.sh`: installs everything, writes `harness.yaml`, runs a preflight check and a test benchmark | ~5 min |
+| 2 | Preflight | `/preflight` or "run a preflight check" (or `scripts/preflight.sh`): endpoint, models, tokenizers, a 1-token request | ~15 s |
 | 3 | Sanity-check | "smoke test \<model\> at concurrency 1": 0% errors? output length close to the profile? | ~1 min |
 | 4 | Sweep | `/sweep` (or `/sweep background` and come back later) | 10–20 min |
 | 5 | Confirm | "repeat the best two settings 3× with the baseline profile, give medians" | 10–30 min |

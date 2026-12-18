@@ -7,13 +7,15 @@ Connect the `aiperf` MCP server first: see [docs/AGENTS-SETUP.md](docs/AGENTS-SE
 For a full sweep, follow [`prompts/sweep-all-models.md`](prompts/sweep-all-models.md).
 
 
-This repo exposes AIPerf through four MCP tools on the `aiperf` server. Everything that can be run is defined in `harness.yaml`; the tools refuse anything else. Never build or run `aiperf` commands yourself, and never edit `benchmarks/` — runs are evidence.
+This repo exposes AIPerf through six MCP tools on the `aiperf` server. Everything that can be run is defined in `harness.yaml`; the tools refuse anything else. Never build or run `aiperf` commands yourself, and never edit `benchmarks/` — runs are evidence.
 
 ## Tools
 
 | Tool | Use it to |
 |---|---|
 | `list_models` | Start here. Line 1 is the policy: `concurrency_levels`, `ttft_p95_limit_ms` (L), `stop_ttft_p95_ms` (S), the profiles and `default_target`. Then one line per model with its `target` and `available` (is it actually served right now). |
+| `preflight(target?, quick?)` | Check everything is ready without benchmarking: config, AIPerf, folders, lock; per target the API key and endpoint; per model served, tokenizer, and a 1-token request. Each failing check has a `hint` with the fix. `quick: true` skips the tokenizer and request checks. |
+| `endpoint_info(target?)` | Everything each server offers, not only configured models: parameters, quantization, size, context length, whether it's loaded in memory (Ollama), `max_model_len` (vLLM). `configured: true` means it can be benchmarked. Use it for "what models are available?" and to suggest models to add. |
 | `run_benchmark(profile, concurrency, model, target?)` | Run one benchmark and wait for it (20 s to several minutes). Returns `run_id` and `outcome`. |
 | `list_runs(limit?)` | Recent runs, newest first. Use it to find run IDs — never guess or construct one. |
 | `get_summary(run_id)` | Metrics for a **completed** run, plus `evidence_path`. Every number you report must come from here. |
@@ -21,6 +23,7 @@ This repo exposes AIPerf through four MCP tools on the `aiperf` server. Everythi
 ## Procedure
 
 1. Call `list_models` first, every session. Use only the names, targets, profiles and concurrency levels it returns. Skip models with `available: false` and say so.
+   Before the first benchmark of a session, call `preflight` with `quick: true`. If `ok` is false, report each failing check with its `hint` and don't benchmark until it's fixed. When a run fails or a model is unavailable, call the full `preflight` (or `endpoint_info`) to find out why.
 2. Pick the workload:
    - Quick check or first look: profile `smoke`.
    - Anything someone will act on: `baseline`, and repeat each point at least 3 times; report the median and the range.

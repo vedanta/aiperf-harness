@@ -14,7 +14,7 @@ if [[ "$URL" == *localhost:11434* ]] && ! curl -s --max-time 3 "$URL/api/tags" >
   for _ in $(seq 1 20); do sleep 1; curl -s --max-time 2 "$URL/api/tags" >/dev/null && break; done
 fi
 
-TOOLS="mcp__aiperf__list_models,mcp__aiperf__run_benchmark,mcp__aiperf__list_runs,mcp__aiperf__get_summary"
+TOOLS="mcp__aiperf__list_models,mcp__aiperf__preflight,mcp__aiperf__endpoint_info,mcp__aiperf__run_benchmark,mcp__aiperf__list_runs,mcp__aiperf__get_summary"
 nohup claude -p "$(cat "$PROMPT")" \
   --mcp-config .mcp.json --strict-mcp-config --allowedTools "$TOOLS" \
   > "$REPORTS/$TS-report.raw.md" 2> "$REPORTS/$TS.log" < /dev/null &

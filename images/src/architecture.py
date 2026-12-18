@@ -141,7 +141,7 @@ add(f'<rect x="428" y="232" width="150" height="24" rx="12" fill="{hs}"/>')
 icon("lock", 438, 237, 14, "#ffffff")
 text(458, 249, "Safety boundary", 12.5, 700, "#ffffff")
 
-card("harness", 436, 270, 200, 60, "plug", "MCP server", "MCPShell · 4 tools")
+card("harness", 436, 270, 200, 60, "plug", "MCP server", "MCPShell · 6 tools")
 card("harness", 436, 380, 200, 60, "shield", "Validate & run", "check · lock · time limit")
 card("harness", 660, 380, 176, 60, "sliders", "harness.yaml", "what may run")
 card("harness", 436, 490, 200, 60, "gauge", "AIPerf", "load generator")

@@ -1,6 +1,7 @@
 Benchmark every available model with the aiperf MCP tools, then write a report.
 
 Procedure:
+0. Call preflight with quick=true. If ok is false, output only a short report listing each failing check and its hint, and stop.
 1. Call list_models. Its first line is the policy: concurrency_levels, ttft_p95_limit_ms (L) and stop_ttft_p95_ms (S).
    Benchmark only models with "available": true (pass their target); list skipped models in the report.
 2. For each model, call run_benchmark with profile "smoke" (unless told otherwise) at each of concurrency_levels in ascending order, one call at a time.

@@ -8,6 +8,9 @@ The agent can only run what `harness.yaml` defines. If you ask for a model, prof
 
 ## Get oriented
 
+- `/preflight` *(Claude Code)*, or: Run a preflight check and tell me what to fix before benchmarking.
+- `/models` *(Claude Code)*, or: What models does the endpoint serve? Show size, context length, and which ones are configured.
+- Which models on the server aren't in harness.yaml yet? Suggest tokenizers for them.
 - What models can I benchmark, and are they all being served right now?
 - What profiles and concurrency levels are allowed, and what's the pass rule?
 - Show me my last 10 benchmark runs.
@@ -63,6 +66,8 @@ The agent can only run what `harness.yaml` defines. If you ask for a model, prof
 
 ## When something goes wrong
 
+- Run a full preflight check on prod-vllm and explain each failure.
+- Is my API key reaching the endpoint? Check with preflight.
 - run_benchmark said "rejected". What's wrong and how do I fix it?
 - The last run failed. Read its console log and tell me why.
 - My model shows "available: false". What should I check?

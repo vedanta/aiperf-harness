@@ -59,9 +59,12 @@ def path(cfg, key, default):
     return (p if p.is_absolute() else CONFIG.parent / p).resolve()
 
 
-def available(url):
+def available(url, key_env=None):
+    req = urllib.request.Request(url.rstrip("/") + "/v1/models")
+    if key_env and os.environ.get(key_env):
+        req.add_header("Authorization", f"Bearer {os.environ[key_env]}")
     try:
-        with urllib.request.urlopen(url.rstrip("/") + "/v1/models", timeout=5) as r:
+        with urllib.request.urlopen(req, timeout=5) as r:
             return {m.get("id") for m in json.load(r).get("data", [])}
     except Exception:
         return None
@@ -84,7 +87,7 @@ def main(argv):
     elif cmd == "models":
         print(json.dumps({"policy": cfg["policy"], "profiles": sorted(cfg["profiles"]), "default_target": cfg["default_target"]}))
         for tn, t in cfg["targets"].items():
-            ids = available(t["url"])
+            ids = available(t["url"], t.get("api_key_env"))
             for mn in (t.get("models") or {}):
                 print(json.dumps({"target": tn, "model": mn,
                                   "available": None if ids is None else mn in ids,

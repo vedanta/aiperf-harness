@@ -1,15 +1,17 @@
 # MCP tools reference
 
-The `aiperf` MCP server is everything a coding agent can do with this harness. It is [MCPShell](https://github.com/inercia/MCPShell) running the definitions in [`mcp/tools.yaml`](../mcp/tools.yaml), over stdio. It exposes **four tools and nothing else**: no shell, no file access, no way to change the config.
+The `aiperf` MCP server is everything a coding agent can do with this harness. It is [MCPShell](https://github.com/inercia/MCPShell) running the definitions in [`mcp/tools.yaml`](../mcp/tools.yaml), over stdio. It exposes **six tools and nothing else**: no shell, no file access, no way to change the config.
 
 | Tool | Purpose | Arguments | Time limit |
 |---|---|---|---|
 | [`list_models`](#list_models) | What can be benchmarked, and the rules | none | 20 s |
+| [`preflight`](#preflight) | Is everything ready? With the fix for anything that isn't | `target`?, `quick`? | 10 min |
+| [`endpoint_info`](#endpoint_info) | Every model each server offers, with details | `target`? | 60 s |
 | [`run_benchmark`](#run_benchmark) | Run one benchmark and wait for it | `profile`, `concurrency`, `model`, `target`? | 30 min |
 | [`list_runs`](#list_runs) | Recent runs, newest first | `limit`? | 15 s |
 | [`get_summary`](#get_summary) | Key metrics for one completed run | `run_id` | 15 s |
 
-All outputs are JSON. A typical session is `list_models`, then `run_benchmark` (repeated), then `get_summary` for each run.
+All outputs are JSON. A typical session is `preflight` (quick), `list_models`, then `run_benchmark` (repeated), then `get_summary` for each run.
 
 ---
 
@@ -50,6 +52,105 @@ tool call ──► Gate 1: MCP rules (mcp/tools.yaml)        ──► Gate 2: 
 | `policy.stop_ttft_p95_ms` | a sweep stops a model once TTFT p95 goes above this |
 | `profiles` | workload names for `run_benchmark` |
 | `available` | `true` if the endpoint lists the model at `/v1/models`, `false` if not, `null` if the endpoint couldn't be reached |
+
+---
+
+## `preflight`
+
+Checks that everything is ready to benchmark, **without running a benchmark**. Call it at the start of a session (`quick: true`), and whenever a run fails or a model shows `available: false`.
+
+| Argument | Type | Default | Rule |
+|---|---|---|---|
+| `target` | string | `""` (every target) | empty, or `^[A-Za-z0-9][A-Za-z0-9._:/-]{0,60}$`; must be a configured target |
+| `quick` | boolean | `false` | `true` skips the tokenizer and 1-token request checks, so the model server gets no load |
+
+| Check | Pass means | A failure suggests |
+|---|---|---|
+| `config` | `harness.yaml` loads and validates | fix the file, or re-run `./quickstart.sh` |
+| `aiperf` | AIPerf runs from `.venv` | re-run `./quickstart.sh` |
+| `data_dir`, `reports_dir` | folders are writable | permissions, or change the path |
+| `disk` | at least 1 GB free (warning below that) | |
+| `lock` | no benchmark running (a running one is a warning; a stale lock passes) | wait for the run to finish |
+| `api_key` *(per target)* | the `api_key_env` variable is set | `export VAR=…` where the MCP server is started |
+| `endpoint` *(per target)* | `GET /v1/models` answers (time in ms) | start the server, fix the URL, or check the key on HTTP 401/403 |
+| `model` *(per model)* | the endpoint lists the model | `ollama pull <model>` or fix the model id |
+| `tokenizer` *(per model)* | the Hugging Face tokenizer loads | set `HF_TOKEN` or use an open mirror |
+| `request` *(per model)* | a 1-token chat or completions request succeeds; over 2 s is flagged as likely model load time | server logs, memory |
+
+**Returns** `{ok, summary, checks[]}`. Each check has `check`, `status` (`pass`, `warn` or `fail`), `detail`, a `hint` with the fix when it doesn't pass, and `target` and `model` where they apply. This example is real and trimmed:
+
+```json
+{
+ "ok": true,
+ "summary": "ready to benchmark",
+ "checks": [
+  {"check": "config", "status": "pass", "detail": "/path/to/aiperf-harness/harness.yaml"},
+  {"check": "aiperf", "status": "pass", "detail": "AIPerf 0.15.0"},
+  {"check": "lock", "status": "pass", "detail": "no benchmark running"},
+  {"check": "endpoint", "target": "local-ollama", "status": "pass", "detail": "http://localhost:11434/v1/models answered in 36 ms (2 models)"},
+  {"check": "tokenizer", "target": "local-ollama", "model": "qwen2.5:0.5b", "status": "pass", "detail": "Qwen/Qwen2.5-0.5B-Instruct loads (882 ms)"},
+  {"check": "request", "target": "local-ollama", "model": "llama3:latest", "status": "pass", "detail": "1-token chat request answered in 8176 ms (likely includes model load time)"}
+ ]
+}
+```
+
+These failures came from a real test config:
+
+```json
+{"check": "endpoint", "target": "local-ollama", "status": "fail", "detail": "cannot reach http://localhost:11434: [Errno 61] Connection refused", "hint": "Start Ollama: 'brew services start ollama' or 'ollama serve'."}
+{"check": "model", "target": "local-ollama", "model": "mistral:7b", "status": "fail", "detail": "not in the endpoint's model list", "hint": "ollama pull mistral:7b"}
+{"check": "api_key", "target": "keyed", "status": "fail", "detail": "$PREFLIGHT_TEST_KEY is not set", "hint": "export PREFLIGHT_TEST_KEY=... in the shell or agent config that starts the MCP server."}
+```
+
+The same check runs in a terminal as `scripts/preflight.sh [--quick] [target]`. It prints a ✔ / ▲ / ✖ checklist and exits 1 if anything fails, so it also works in CI.
+
+---
+
+## `endpoint_info`
+
+Shows **everything each server offers**, not just the models in `harness.yaml`. It is read-only. Use it to answer "what models are available?" and to choose models to add.
+
+| Argument | Type | Default | Rule |
+|---|---|---|---|
+| `target` | string | `""` (every target) | empty, or a configured target name |
+
+**Returns** `{targets: [...]}`. Per target: `url`, `server` (`Ollama <version>` or `OpenAI-compatible`), `latency_ms`, API key status, `summary`, `configured_not_served`, and `models[]`. Per model it gives whatever the server reports:
+
+| Field | From | Meaning |
+|---|---|---|
+| `configured`, `tokenizer` | `harness.yaml` | `true` = can be benchmarked |
+| `owned_by`, `max_model_len`, `root` | `/v1/models` (vLLM reports `max_model_len`) | |
+| `parameters`, `quantization`, `family`, `size_gb` | Ollama `/api/tags` | |
+| `context_length`, `capabilities` | Ollama `/api/show` | |
+| `loaded`, `memory_gb`, `vram_gb`, `unloads_at` | Ollama `/api/ps` | is it in memory now (the first request to an unloaded model is slow) |
+
+A real example, trimmed:
+
+```json
+{"targets": [{
+  "target": "local-ollama", "url": "http://localhost:11434", "default": true, "reachable": true,
+  "latency_ms": 65, "server": "Ollama 0.12.9",
+  "summary": "2 served, 2 configured, 2 loaded in memory",
+  "models": [
+    {"model": "llama3:latest", "configured": true, "tokenizer": "NousResearch/Meta-Llama-3-8B-Instruct",
+     "parameters": "8.0B", "quantization": "Q4_0", "family": "llama", "size_gb": 4.66,
+     "context_length": 8192, "capabilities": ["completion"], "loaded": true, "memory_gb": 5.88}
+  ],
+  "configured_not_served": []
+}]}
+```
+
+In a terminal, `scripts/endpoint.sh [target]` prints the same as a table:
+
+```text
+local-ollama (default)  http://localhost:11434
+  Ollama 0.12.9 · chat · answered in 65 ms
+  2 served, 2 configured, 2 loaded in memory
+
+     MODEL          PARAMS   QUANT   SIZE     CONTEXT  LOADED        TOKENIZER
+  ●  llama3:latest  8.0B     Q4_0    4.66 GB  8192     yes, 5.88 GB  NousResearch/Meta-Llama-3-8B-Instruct
+  ●  qwen2.5:0.5b   494.03M  Q4_K_M  0.4 GB   32768    yes, 1.31 GB  Qwen/Qwen2.5-0.5B-Instruct
+```
 
 ---
 
@@ -184,10 +285,12 @@ MCPShell passes only these variables; everything else in your shell is hidden fr
 | Tool | Variables |
 |---|---|
 | all | `HARNESS_ROOT`, `AIPERF_HARNESS_CONFIG` |
-| `run_benchmark`, `list_runs`, `get_summary` | `AIPERF_HARNESS_DATA_DIR` |
-| `run_benchmark` | `HOME` (tokenizer cache), `HF_TOKEN`, `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `NGC_API_KEY` |
+| `preflight`, `run_benchmark`, `list_runs`, `get_summary` | `AIPERF_HARNESS_DATA_DIR` |
+| `preflight` | `AIPERF_HARNESS_REPORTS_DIR` |
+| `preflight`, `run_benchmark` | `HOME` (tokenizer cache), `HF_TOKEN` |
+| `preflight`, `endpoint_info`, `run_benchmark` | `OPENAI_API_KEY`, `NVIDIA_API_KEY`, `NGC_API_KEY` |
 
-If a target's `api_key_env` uses another variable name, add it to `run_benchmark`'s `env:` list in `mcp/tools.yaml`. Otherwise the run fails with "env var … is not set".
+If a target's `api_key_env` uses another variable name, add it to the `env:` lists of `preflight`, `endpoint_info` and `run_benchmark` in `mcp/tools.yaml`. Otherwise the run fails with "env var … is not set".
 
 ## Using the server
 

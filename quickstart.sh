@@ -2,7 +2,7 @@
 # AIPerf harness quickstart wizard.
 #
 # Checks and installs prerequisites, installs pinned AIPerf and MCPShell, asks a few
-# questions, writes harness.yaml, optionally connects Claude Code and runs a test benchmark.
+# questions, writes harness.yaml, optionally connects Claude Code, runs a preflight check and a test benchmark.
 #
 # Usage: ./quickstart.sh [--yes] [--no-install] [--config PATH]
 #   --yes          accept every default, including installs (non-interactive)
@@ -176,7 +176,7 @@ pkg_install() {   # pkg_install <command> <brew-name> <apt-name> <dnf-name> "<wh
 banner
 printf '   %sThis wizard will:%s\n' "$B" "$N"
 printf '   %s1%s check tools   %s2%s install AIPerf & MCPShell   %s3%s set up a model server (Ollama)\n' "$C" "$N" "$C" "$N" "$C" "$N"
-printf '   %s4%s choose folders   %s5%s pick endpoint & models   %s6%s set the pass rule   %s7%s connect Claude & test\n' "$C" "$N" "$C" "$N" "$C" "$N" "$C" "$N"
+printf '   %s4%s choose folders   %s5%s pick endpoint & models   %s6%s set the pass rule   %s7%s connect, preflight & test\n' "$C" "$N" "$C" "$N" "$C" "$N" "$C" "$N"
 printf '   %sIt asks before installing anything. Press Enter to accept a default, Ctrl-C to stop.%s\n' "$D" "$N"
 printf '   %s%s %s · %s · AIPerf %s · MCPShell %s%s\n' "$D" "$OS" "$ARCH" "${PKG:-no package manager}" "$AIPERF_VERSION" "$MCPSHELL_VERSION" "$N"
 
@@ -467,7 +467,7 @@ DATA_ABS=$(echo "$CHECK" | jq -r .data_dir); REPORTS_ABS=$(echo "$CHECK" | jq -r
 mkdir -p "$DATA_ABS" "$REPORTS_ABS" && ok "Folders ready"
 
 # ───────────────────────── 6. Claude Code and test ─────────────────────────
-section "Connect Claude Code and test" "Make the benchmark tools available to Claude, then try one run."
+section "Connect Claude Code and test" "Make the benchmark tools available to your agent, check everything works, then try one run."
 MCP_ENV=$(jq -n --arg r "$ROOT" --arg c "$CONFIG" \
   'if $c == ($r + "/harness.yaml") then {HARNESS_ROOT:$r} else {HARNESS_ROOT:$r, AIPERF_HARNESS_CONFIG:$c} end')
 AIPERF_SERVER=$(jq -n --arg r "$ROOT" --argjson env "$MCP_ENV" \
@@ -488,9 +488,30 @@ fi
 if have claude; then ok "Claude Code ${D}$(claude --version 2>/dev/null | awk '{print $1}')${N}"
 else warn "Claude Code isn't installed — you'll need it to drive benchmarks: https://claude.com/claude-code"; fi
 
+# Preflight: config, AIPerf, folders, endpoint, API key, models, tokenizers, a 1-token request
+PF_OK=1; PF_SUMMARY=""
+PFF="$(mktemp "${TMPDIR:-/tmp}/aiperf-pf.XXXXXX")"
+spin "Preflight check (endpoint, models, tokenizers, a 1-token request)" \
+  sh -c "AIPERF_HARNESS_CONFIG='$CONFIG' '$ROOT/scripts/preflight.sh' --json > '$PFF'"
+PF_SUMMARY=$(jq -r '.summary // empty' "$PFF" 2>/dev/null); PF_SUMMARY="${PF_SUMMARY:-preflight could not run}"
+if [ "$(jq -r '.ok' "$PFF" 2>/dev/null)" = "true" ]; then
+  ok "Preflight: $PF_SUMMARY"
+else
+  PF_OK=0
+  fail "Preflight: $PF_SUMMARY"
+fi
+jq -r '.checks[]? | select(.status != "pass") | "\(.status)\t\((.check) + (if .model then " · " + .model else "" end))\t\(.detail)\t\(.hint // "")"' "$PFF" 2>/dev/null \
+  | while IFS="	" read -r st what det hn; do
+      if [ "$st" = "fail" ]; then fail "$what: $det"; else warn "$what: $det"; fi
+      [ -n "$hn" ] && hint "→ $hn"
+    done
+rm -f "$PFF"
+
 FIRST_MODEL=$(echo $MODELS | awk '{print $1}'); FIRST_LEVEL=$(echo "$LEVELS" | cut -d, -f1)
 SMOKE=""
-if confirm "Run a test benchmark now? ($FIRST_MODEL, concurrency $FIRST_LEVEL, about a minute)" Y; then
+if [ "$PF_OK" = 0 ]; then
+  info "Skipping the test benchmark until the problems above are fixed. Re-check with: scripts/preflight.sh"
+elif confirm "Run a test benchmark now? ($FIRST_MODEL, concurrency $FIRST_LEVEL, about a minute)" Y; then
   OUTF="$(mktemp "${TMPDIR:-/tmp}/aiperf-qs.XXXXXX")"
   spin "Benchmarking $FIRST_MODEL" sh -c "AIPERF_HARNESS_CONFIG='$CONFIG' '$ROOT/scripts/run.sh' smoke '$FIRST_LEVEL' '$FIRST_MODEL' > '$OUTF'"
   OUT=$(cat "$OUTF"); rm -f "$OUTF"
@@ -509,10 +530,11 @@ fi
 w=$((COLS-2))
 line() { printf '%s│%s %s\n' "$G" "$N" "$1"; }
 printf '\n%s╭%s╮%s\n' "$G" "$(rule ─ $w)" "$N"
-line "✔ You're set up."
+if [ "$PF_OK" = 1 ]; then line "✔ You're set up."; else line "▲ Set up, but the preflight check found problems (see above)."; fi
 line ""
 line "Config     $CONFIG"
 line "Results    $DATA_ABS"
+if [ "$PF_OK" = 1 ]; then line "Preflight  ✔ $PF_SUMMARY"; else line "Preflight  ✖ $PF_SUMMARY (run scripts/preflight.sh)"; fi
 [ -n "$SMOKE" ] && line "Test run   $SMOKE"
 line ""
 line "Next:"

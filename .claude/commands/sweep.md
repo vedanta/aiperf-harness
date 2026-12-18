@@ -1,7 +1,7 @@
 ---
 description: Benchmark every available model across the concurrency levels and write a report
 argument-hint: "[background | status] [profile] [model ...]"
-allowed-tools: mcp__aiperf__list_models, mcp__aiperf__run_benchmark, mcp__aiperf__list_runs, mcp__aiperf__get_summary, Bash(scripts/sweep.sh:*), Bash(scripts/status.sh:*), Write(reports/**)
+allowed-tools: mcp__aiperf__list_models, mcp__aiperf__preflight, mcp__aiperf__endpoint_info, mcp__aiperf__run_benchmark, mcp__aiperf__list_runs, mcp__aiperf__get_summary, Bash(scripts/sweep.sh:*), Bash(scripts/status.sh:*), Write(reports/**)
 ---
 
 Arguments: `$ARGUMENTS`

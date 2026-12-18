@@ -18,6 +18,52 @@ mcp:
         env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG]
         command: '"$HARNESS_ROOT/scripts/models.sh"'
 
+    - name: preflight
+      description: |
+        Check that everything is ready to benchmark, without running a benchmark. Returns JSON
+        {ok, summary, checks[]}: each check has check, status (pass|warn|fail), detail and, when
+        not passing, a hint with the fix. Checks: config, AIPerf install, data folders writable,
+        disk space, whether a benchmark is running; per target: API key set, endpoint reachable;
+        per model: served, tokenizer loads, and a 1-token request succeeds (shows cold-start
+        time). quick=true skips the tokenizer and request checks (no load on the server).
+        Use it at the start of a session and whenever a run fails or a model is unavailable.
+      params:
+        target:
+          type: string
+          description: "Target name to check; empty checks every target"
+          default: ""
+        quick:
+          type: boolean
+          description: "Skip tokenizer and 1-token request checks"
+          default: false
+      constraints:
+        - "target == '' || target.matches('^[A-Za-z0-9][A-Za-z0-9._:/-]{0,60}$')"
+      run:
+        timeout: "10m"
+        env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG, AIPERF_HARNESS_DATA_DIR, AIPERF_HARNESS_REPORTS_DIR, HOME, HF_TOKEN, OPENAI_API_KEY, NVIDIA_API_KEY, NGC_API_KEY]
+        command: '"$HARNESS_ROOT/scripts/preflight.sh" --json {{ if .quick }}--quick{{ end }} ''{{ .target }}'''
+
+    - name: endpoint_info
+      description: |
+        Inspect the model servers: every model each endpoint serves (not only configured ones),
+        marked configured=true if it is in harness.yaml and can be benchmarked. Per model, when
+        the server reports it: parameters, quantization, size, context length, capabilities,
+        whether it is loaded in memory and how much it uses (Ollama), max_model_len (vLLM).
+        Per target: server type and version, latency, API key status, and configured models
+        the server doesn't serve. Read-only. Use it to answer "what models are available?"
+        and to suggest models to add to harness.yaml.
+      params:
+        target:
+          type: string
+          description: "Target name to inspect; empty inspects every target"
+          default: ""
+      constraints:
+        - "target == '' || target.matches('^[A-Za-z0-9][A-Za-z0-9._:/-]{0,60}$')"
+      run:
+        timeout: "60s"
+        env: [HARNESS_ROOT, AIPERF_HARNESS_CONFIG, OPENAI_API_KEY, NVIDIA_API_KEY, NGC_API_KEY]
+        command: '"$HARNESS_ROOT/scripts/endpoint.sh" --json ''{{ .target }}'''
+
     - name: run_benchmark
       description: |
         Execute one bounded AIPerf run and wait for it to finish. Returns run_id, outcome
