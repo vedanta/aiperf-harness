@@ -53,40 +53,40 @@ The harness keeps three things apart:
 ### Architecture
 
 ```mermaid
-flowchart TB
-    you(["👤 You<br/>chat · /sweep · scripts/sweep.sh"])
+%%{init: {"flowchart": {"htmlLabels": false, "nodeSpacing": 24, "rankSpacing": 34, "padding": 8, "curve": "basis"}}}%%
+flowchart LR
+    you(["You"])
+    skill["Skill /
+    AGENTS.md"]
+    agent["Coding
+    agent"]
 
-    subgraph CC["Coding agent · tested with Claude Code"]
+    subgraph H["aiperf-harness (safety boundary)"]
         direction LR
-        skill["📘 benchmarking skill / AGENTS.md<br/>procedure · pass rule · report format"]
-        claude["🤖 Agent<br/>decides what to run"]
+        mcp["MCP server
+        4 tools"]
+        scripts["Scripts
+        check · lock
+        run · record"]
+        cfg[("harness.yaml")]
     end
 
-    subgraph H["🔒 Safety boundary: aiperf-harness"]
-        direction LR
-        mcp["🔌 MCP server<br/>4 tools · argument checks<br/>mcp/tools.yaml"]
-        scripts["⚙️ scripts/<br/>check · lock · run · record"]
-        cfg[("📄 harness.yaml<br/>what may run")]
-    end
+    aiperf["AIPerf"]
+    server[("Model
+    server")]
+    ev[("benchmarks/
+    run_id")]
 
-    subgraph M["Measurement"]
-        direction LR
-        aiperf["📈 AIPerf<br/>load generator"]
-        server[("🖥️ Model server<br/>Ollama · vLLM · NIM · API")]
-    end
-
-    ev[("🗂️ benchmarks/run_id/<br/>raw results · run.json · COMPLETED")]
-
-    you -->|"① ask"| claude
-    skill -.->|guides| claude
-    claude -->|"② tool call"| mcp
-    mcp -->|"③ checked arguments"| scripts
-    cfg -.->|allowed values| scripts
-    scripts -->|"④ builds and runs"| aiperf
-    aiperf <-->|"⑤ load test over HTTP"| server
-    aiperf -->|"⑥ writes results"| ev
-    ev -->|"⑦ key metrics (get_summary)"| mcp
-    claude -->|"⑧ report, saved to reports/"| you
+    you -->|①| agent
+    skill -.-> agent
+    agent -->|②| mcp
+    mcp -->|③| scripts
+    cfg -.-> scripts
+    scripts -->|④| aiperf
+    aiperf <-->|⑤| server
+    aiperf -->|⑥| ev
+    ev -.->|⑦| mcp
+    agent -.->|⑧| you
 
     classDef person fill:#fff4e5,stroke:#e8a33d,color:#1f2328
     classDef ai fill:#fbe9e3,stroke:#d97757,color:#1f2328
@@ -94,13 +94,11 @@ flowchart TB
     classDef measure fill:#edf7e1,stroke:#5e9400,color:#1f2328
     classDef store fill:#f2f2f2,stroke:#8c959f,color:#1f2328
     class you person
-    class claude,skill ai
+    class agent,skill ai
     class mcp,scripts,cfg guard
     class aiperf,server measure
     class ev store
-    style CC fill:#fffaf8,stroke:#d97757,color:#1f2328
     style H fill:#f7f9ff,stroke:#4a6fd6,stroke-width:2px,stroke-dasharray:6 4,color:#1f2328
-    style M fill:#f9fcf4,stroke:#5e9400,color:#1f2328
 ```
 
 | Step | What happens | Where to look |
@@ -117,31 +115,32 @@ flowchart TB
 ### A sweep, step by step
 
 ```mermaid
+%%{init: {"sequence": {"mirrorActors": false, "actorMargin": 50, "boxMargin": 6, "noteMargin": 8, "messageMargin": 28}}}%%
 sequenceDiagram
     autonumber
     actor You
-    participant C as Coding agent
+    participant A as Agent
     participant H as aiperf tools
     participant S as Model server
 
-    You->>C: /sweep
-    C->>H: list_models
-    H-->>C: policy, profiles, models and whether they're served
-    loop each available model, concurrency 1 → 2 → 4 → 8
-        C->>H: run_benchmark(smoke, concurrency, model)
-        alt value not in harness.yaml
-            H-->>C: rejected (nothing ran)
-        else another run in progress
-            H-->>C: busy (wait, retry once)
+    You->>A: /sweep
+    A->>H: list_models
+    H-->>A: policy, profiles, models
+    loop each model × concurrency 1 → 8
+        A->>H: run_benchmark
+        alt not in harness.yaml
+            H-->>A: rejected
+        else run in progress
+            H-->>A: busy (retry once)
         else accepted
             H->>S: AIPerf load test
-            H-->>C: run_id, completed / failed
-            C->>H: get_summary(run_id)
-            H-->>C: TTFT · ITL · tok/s · errors · evidence path
+            H-->>A: run_id, outcome
+            A->>H: get_summary
+            H-->>A: metrics + evidence path
         end
-        Note over C: stop this model early on a failure, any errors,<br/>or TTFT p95 above the stop limit
+        Note over A,H: stop early on failure,<br/>errors or slow TTFT
     end
-    C-->>You: report: Summary · Results · Limitations · Evidence
+    A-->>You: report
 ```
 
 ## Works with your coding agent
